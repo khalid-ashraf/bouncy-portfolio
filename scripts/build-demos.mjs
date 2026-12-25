@@ -55,6 +55,15 @@ const typingPatches = [
     replace: "$&@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
     count: 1,
   },
+  {
+    // The input that takes the typing is hidden below the text. On small screens, the browser
+    // scrolled down to it on every key, away from the buttons and the start of the text.
+    what: "hidden input rule",
+    files: "assets/*.css",
+    find: /\.left-\\\[-9999px\\\]\{left:-9999px\}/g,
+    replace: "$&@media(width<960px){.left-\\[-9999px\\]{position:fixed;top:50%}}",
+    count: 1,
+  },
 ];
 
 const demos = [

@@ -134,6 +134,32 @@ for (const width of [360, 402, 960]) {
   });
 }
 
+test("the typing demo stays where the visitor scrolled it on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(demoUrl("typing"));
+  const letters = page.locator(".cursor-text > span");
+  const scrollY = () => page.evaluate(() => window.scrollY);
+
+  await page.getByRole("button", { name: "Hard", exact: true }).click();
+  await expect.poll(() => letters.count()).toBeGreaterThan(300);
+  const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(bottom, "the hard text is taller than the screen").toBeGreaterThan(100);
+  expect(await scrollY()).toBe(0);
+  await expect(page.getByRole("button", { name: "Easy", exact: true })).toBeInViewport({ ratio: 1 });
+
+  const text = (await letters.allTextContents()).join("");
+  await page.keyboard.type(text.slice(0, 10));
+  await expect(page.getByText(/^Accuracy:/)).toHaveText(/ [1-9]\d*%$/);
+  expect(await scrollY()).toBe(0);
+  await expect(letters.first()).toBeInViewport({ ratio: 1 });
+
+  // Further down the text, typing must not pull the page back up.
+  await page.evaluate((y) => window.scrollTo(0, y), bottom);
+  await page.keyboard.type(text.slice(10, 20));
+  await expect(letters.nth(19)).toHaveClass(/text-green/);
+  expect(await scrollY()).toBe(bottom);
+});
+
 test("the notices cover the libraries inside the demos", () => {
   const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replaceAll("\r\n", "\n");
   for (const [name, owner] of [
@@ -151,6 +177,7 @@ test("the notices cover the libraries inside the demos", () => {
 test.describe("build:demos", () => {
   const css =
     "#root{width:1280px;margin:0 auto}" +
+    ".left-\\[-9999px\\]{left:-9999px}" +
     ".justify-between{justify-content:space-between}.whitespace-pre-wrap{white-space:pre-wrap}";
   const js = 'const show=l=>l===" "?"\u00a0":l;';
   const html = `<link
@@ -211,6 +238,8 @@ test.describe("build:demos", () => {
     expect(status).toBe(0);
     expect(built("typing/assets/index.css")).toBe(
       "#root{width:100%;max-width:1280px;margin:0 auto}" +
+        ".left-\\[-9999px\\]{left:-9999px}" +
+        "@media(width<960px){.left-\\[-9999px\\]{position:fixed;top:50%}}" +
         ".justify-between{justify-content:space-between}" +
         "@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}" +
         ".whitespace-pre-wrap{white-space:pre-wrap}" +
@@ -261,6 +290,11 @@ test.describe("build:demos", () => {
       name: "the header row rule is found twice",
       options: { typing: { css: css + ".justify-between{justify-content:space-between}" } },
       error: 'typing: expected 1 of "header row rule" in assets/*.css, but found 2',
+    },
+    {
+      name: "the hidden input rule is not found",
+      options: { typing: { css: css.replace("left:-9999px", "left:0") } },
+      error: 'typing: expected 1 of "hidden input rule" in assets/*.css, but found 0',
     },
   ];
   for (const { name, options, error } of failures) {

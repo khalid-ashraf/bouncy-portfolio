@@ -1,6 +1,6 @@
 ---
 name: design-reviewer
-description: Checks how a visual portfolio task looks at every width, using screenshots. Does not edit code. Used by /ship-task.
+description: Checks how a visual portfolio task looks at every width, using screenshots. Does not edit code. Used by /run-task.
 tools: Read, Bash, Grep, Glob
 model: opus
 effort: high

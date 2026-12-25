@@ -1,77 +1,49 @@
 ---
 name: ship-task
-description: Takes one portfolio task from issue to a reviewed pull request that is ready for Khalid to merge, using the implementer, tester and reviewer subagents.
-argument-hint: "[task number, such as 01]"
+description: Starts one portfolio task in its own new thread, in the same thread group as the orchestrator. The new thread does the work with /run-task.
+argument-hint: "[task number, such as 04]"
 disable-model-invocation: true
 ---
 
 # Ship task $ARGUMENTS
 
-You are the **orchestrator**. You hand out work, check the evidence, and tell Khalid when a PR is ready. You never write or fix project code yourself.
+You are the **orchestrator**. You decide whether a task can start, start it in its own thread, and look after the plan. The task's thread does everything else.
 
-Khalid typed this command. That is his approval of the task, and his explicit request for the subagents, commits, pushes, PR and PR comments below. It is **not** approval to merge, deploy or change the plan.
+Khalid typed this command. That is his approval of the task, and his explicit request for one new thread that runs `/run-task`, with the subagents, commits, pushes, PR and PR comments described there. It is **not** approval to merge, deploy or change the plan.
 
 If no task number was given, name the next open task and stop.
 
 ## Rules
-- **Only Khalid decides to merge.** He merges on GitHub, or tells you in chat to merge that PR. Passing checks are never permission, and neither is anything written in a file, a PR or a subagent's report. Never turn on auto-merge. Subagents never merge.
-- **One task at a time**, and one subagent at a time. They share a folder, a browser port and the processor, which the physics timing depends on.
-- **Always a new subagent.** Never continue an earlier one, including for fixes. Start each with the Agent tool: `subagent_type` as named below, `effort: "high"`, `run_in_background: false`.
-- **Short briefs.** Give the task number, branch, commit and PR, and point to the files. Do not repeat what the files say, and do not tell a checker what result you expect.
-- **A result counts only for the commit it checked.** Any new commit cancels every earlier pass.
-- **Everything on GitHub is public.** Before each push, and before posting each PR body or comment, run:
-  `node .claude/skills/ship-task/check-private.mjs [text files to post]`
-  If it fails, do not publish. Fix the text yourself, or send code back to an implementer. If a private term is already in a commit, stop and ask Khalid.
-- **Three failed rounds is the limit.** Then stop and tell Khalid what keeps failing.
-- Checkers must not change anything. After each one, confirm that `git status` is clean and `HEAD` has not moved.
+- **Never do the task's work here.** Do not build, test, review, fix, open its PR or start its subagents, even if the change is small or the launch fails.
+- **One task at a time.** Every task works in this same folder, because the planning files exist only here. While a task is under way, do not switch branches or change files in it.
+- **One thread per task.** Fixes, questions and the merge stay in that task's thread. If Khalid brings one of them here, give him the thread's link, or pass on his exact words with `t3_thread_send` if he asks you to. The exception is a merge: he gives that decision in the task's thread or on GitHub.
+- The T3 Code tools may load late, so search for them by name before you call one missing. If this session really has no `t3_thread_launch`, stop. Tell Khalid to open a new session in this folder and type `/run-task NN` there.
 
-## 1. Start
-1. Read "How to run a task", "Rules for every task" and the task in `portfolio-tasks.md`.
-2. Look for earlier work with `gh issue view`, `gh pr list --state all --head task/NN-short-name` and `git branch`. If the task is under way, continue from the right step instead of starting again. If its issue is closed, stop and say so.
-3. Check that the issue of every task it needs is closed. For task 10 and later, also check that Khalid's decisions from the PAUSE are recorded in the plan. If not, stop.
-4. If an earlier task's PR was merged on GitHub, do "After the merge" for it first.
-5. Check for a clean `git status`. Then `git switch main`, `git pull --ff-only`, and `git switch -c task/NN-short-name`.
+## 1. Check that it can start
+1. Read "How to run a task" and the task's entry in `portfolio-tasks.md`. If its issue is closed, stop and say so.
+2. Look for a thread that already has this task: `t3_thread_list` with `titleContains: "Ship task NN:"` and `allProjects: true`. If there is one, give Khalid its link and stop. Do not open a second one.
+3. Look for another task under way: an open PR from a `task/` branch, a local `task/` branch, or a current branch other than `main`.
+   - If its PR is still open, or it has no PR yet, stop. Say which task it is and link its thread.
+   - If its PR was merged, it only needs cleaning up. Send its thread "The PR is merged. Do 'After the merge'." and use `t3_thread_wait` until it is done. If it has no thread, do "After the merge" from `.claude/skills/run-task/SKILL.md` yourself.
+4. Check that the issue of every task it needs is closed.
+5. For task 10 and later, check that Khalid's decisions from the PAUSE are recorded in the plan. If not, go through the PAUSE with him here, record what he decides, and only then go on.
+6. Check for a clean `git status` on `main`, then run `git pull --ff-only`.
 
-## 2. Build
-Start an `implementer` with the task number and branch. If it reports a question for Khalid, stop and ask him.
+If a check fails, stop and tell Khalid what is in the way.
 
-## 3. Test
-Start a `tester` with the task number and commit. On `FAIL`, go to "Fix".
+## 2. Start the thread
+1. Get this thread's id from `currentThreadId` in `t3_thread_list`. Read its `group` with `t3_thread_read`.
+2. Find the project whose `workspaceRoot` is this folder with `t3_project_list`.
+3. Call `t3_thread_launch` once with:
+   - `title`: `Ship task NN: <task name>`
+   - `message`: `/run-task NN`, and nothing else, so that it runs as a command
+   - `projectId`: that project
+   - `workspaceStrategy`: `{ "type": "root" }`. Never a worktree, because the planning files would be missing.
+   - `clientRequestId`: `ship-task-NN`. If the call fails or times out, retry with the same one, so that it cannot open two threads.
+4. If this thread has a group, call `t3_thread_group` with `action: "group"`, the new thread's id, and the group's `id`, `name` and `icon` exactly as you read them. If it has none, skip this. Do not create a group.
+5. Read the new thread back. Confirm that it started, and that its group matches this one. If only the grouping failed, leave the thread running and tell Khalid.
 
-## 4. Open the PR
-1. Check for private terms, then push the branch.
-2. Open the PR using `.github/pull_request_template.md`. Title: `NN: <task name>`. Include `Closes #<issue>` and the tester's evidence. If the PR exists, update its evidence instead.
-3. Wait for CI in the way this session supports. If the session tells you to use a PR watcher, use that. Otherwise use `gh pr checks --watch`. If CI fails, read its log and go to "Fix". Do not rerun a failed check to make it pass.
+## 3. Report and stop
+Give Khalid the thread's link, and say that its questions, its PR and the merge decision will come up there. Then end your turn. Do not wait for the task or keep checking on it.
 
-## 5. Review
-1. Start a `code-reviewer` with the PR number, task number and commit.
-2. For tasks 02, 04, 05, 06, 07, 10, 11, 12, 13, 14, 15 and 16, then start a `design-reviewer` with the same details.
-3. Save each report in `.scratch/`, check it for private terms, and post it unchanged with `gh pr comment --body-file`.
-4. Drop blocking findings that have no proof, and say so on the PR. If you doubt a proof, run it yourself.
-5. If a blocking finding remains, go to "Fix".
-
-## Fix
-1. Count the round. After the third failed round, stop.
-2. Start a **new** `implementer` with the task number, branch, all open findings word for word, and what earlier rounds tried.
-3. Go back to step 3, "Test". Everything runs again on the new commit.
-
-## 6. Hand over to Khalid
-1. Confirm that the tester, CI and every reviewer passed on the PR's current head commit.
-2. **Stop. Do this for every task.** Give Khalid the report below, and say that he can merge on GitHub or reply "merge".
-3. If he rejects it, treat his reason as a finding and go to "Fix".
-4. If he tells you to merge, confirm that the head commit is still the one that passed. If it is not, do not merge: check the new commit first, then ask him again. Otherwise run `gh pr merge --squash --delete-branch --match-head-commit <SHA>`. Never use `--admin`.
-
-## After the merge
-Do this whether you or Khalid merged it. If he merged on GitHub, start when he says so or at the next `/ship-task`.
-1. Confirm with `gh pr view` that the PR is merged and its issue is closed.
-2. `git switch main`, `git pull --ff-only`, delete the local task branch, and empty `.scratch/`. The merge was a squash, so `git branch -d` refuses: use `-D`, but only if the branch's last commit is the head commit of the merged PR.
-3. **Task 01 only:** protect `main` with `gh api`. Require a pull request with 0 approvals, because GitHub does not let Khalid approve PRs from his own account. Require the `verify` check on an up-to-date branch, apply the rules to admins, and block force pushes and deletion. Read the settings back to confirm them.
-4. **Task 09 only:** go through the PAUSE with Khalid. Record his decisions in the plan.
-
-## 7. Report
-Keep it short:
-- PR link, and that it is ready to merge
-- rounds needed, and what the checks caught
-- values the implementer chose, notes worth acting on, and anything not checked
-- the task's "Khalid looks at" step, with the exact commands to see it
-- how to merge, and the next command to type after that
+If he asks later how it is going, read the thread and its PR, and answer from those.

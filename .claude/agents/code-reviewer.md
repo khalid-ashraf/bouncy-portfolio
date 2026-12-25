@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews a portfolio pull request in two separate parts, whether it matches the task and whether the code is good, with proof for every finding. Does not edit code. Used by /ship-task.
+description: Reviews a portfolio pull request in two separate parts, whether it matches the task and whether the code is good, with proof for every finding. Does not edit code. Used by /run-task.
 tools: Read, Bash, Grep, Glob
 model: opus
 effort: high

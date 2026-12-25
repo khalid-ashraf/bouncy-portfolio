@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Tests every "Done when" item of a portfolio task in a real browser and reports pass or fail with evidence. Does not edit code. Used by /ship-task.
+description: Tests every "Done when" item of a portfolio task in a real browser and reports pass or fail with evidence. Does not edit code. Used by /run-task.
 tools: Read, Bash, Grep, Glob
 model: sonnet
 effort: high

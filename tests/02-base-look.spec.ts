@@ -157,7 +157,10 @@ for (const width of [360, 1440]) {
       const focused = page.locator(":focus");
       await expect(focused, name).toHaveAttribute("data-tab-stop", String(index));
       await expect(focused, name).toBeInViewport();
-      await expect(focused, name).toHaveCSS("outline", `${LIME} solid 2px`);
+      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
+      await expect(focused, name).toHaveCSS("outline-color", LIME);
+      await expect(focused, name).toHaveCSS("outline-style", "solid");
+      await expect(focused, name).toHaveCSS("outline-width", "2px");
     }
   });
 

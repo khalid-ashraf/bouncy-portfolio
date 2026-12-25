@@ -1,0 +1,12 @@
+# Local planning files and private terms: never publish
+portfolio-plan.md
+portfolio-tasks.md
+private-terms.txt
+.scratch/
+
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/
+.claude/settings.local.json

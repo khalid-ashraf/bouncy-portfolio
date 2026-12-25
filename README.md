@@ -20,6 +20,7 @@ pnpm install
 | `pnpm check` | Checks the types |
 | `pnpm test` | Runs the browser tests against the last build |
 | `pnpm verify` | Runs the type check, the build and all tests, and stops at the first failure |
+| `pnpm build:demos` | Rebuilds the playable projects in `public/demos/`. Needs their repos next to this one, in `../react/` and `../prac/` |
 
 ## Licences
 

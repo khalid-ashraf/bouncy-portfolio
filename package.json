@@ -11,6 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "build:demos": "node scripts/build-demos.mjs",
     "test": "playwright test",
     "verify": "astro check && astro build && playwright test"
   },

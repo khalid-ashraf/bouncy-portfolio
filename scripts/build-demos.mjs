@@ -69,7 +69,6 @@ const typingPatches = [
 const demos = [
   { name: "dino", repo: "../react/dino-game", patches: [] },
   { name: "typing", repo: "../prac/typing-test", patches: typingPatches },
-  { name: "seats", repo: "../react/seat-booking", patches: [] },
 ].map(({ name, repo, patches }) => {
   const repoDir = resolve(root, repo);
   return {

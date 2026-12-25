@@ -90,7 +90,7 @@ SOFTWARE.
 
 ## Tailwind CSS
 
-[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) styles the typing test and the seat booking, which are in `public/demos/`.
+[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) styles the typing test, which is in `public/demos/`.
 
 ```text
 MIT License

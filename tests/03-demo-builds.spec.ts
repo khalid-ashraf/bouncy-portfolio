@@ -30,7 +30,7 @@ async function problemsAt(page: Page, origin: string) {
 }
 
 test("the demos load cleanly in preview", async ({ page, baseURL }) => {
-  expect(demos.map(({ id }) => id)).toEqual(["dino", "typing", "seats"]);
+  expect(demos.map(({ id }) => id)).toEqual(["dino", "typing"]);
   expect(await problemsAt(page, baseURL!)).toEqual([]);
 });
 
@@ -78,14 +78,6 @@ test("typing the shown text correctly changes the stats", async ({ page }) => {
 
   await expect(accuracy).toHaveText(/ [1-9]\d*%$/);
   await expect(wpm).toHaveText(/ [1-9]\d*$/);
-});
-
-test("clicking a free seat selects it", async ({ page }) => {
-  await page.goto(demoUrl("seats"));
-  const seat = page.getByRole("button", { name: /^Seat /, disabled: false }).first();
-  await expect(seat).toHaveAttribute("aria-pressed", "false");
-  await seat.click();
-  await expect(seat).toHaveAttribute("aria-pressed", "true");
 });
 
 /** The words of the typing text whose letters are not all on one line. */
@@ -216,7 +208,7 @@ test.describe("build:demos", () => {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), text);
     };
-    for (const repo of ["react/dino-game", "prac/typing-test", "react/seat-booking"]) {
+    for (const repo of ["react/dino-game", "prac/typing-test"]) {
       const vite = `${repo}/node_modules/vite`;
       write(`${vite}/package.json`, '{ "type": "commonjs" }');
       write(`${vite}/built.json`, JSON.stringify({ css, js, html, ...(repo.endsWith("typing-test") && typing) }));
@@ -246,16 +238,14 @@ test.describe("build:demos", () => {
         "@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
     );
     expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
-    expect(built("typing/index.html")).toBe('<link\n  rel="icon"\n  href="data:,"\n/>\n<title>demo</title>\n');
-    for (const name of ["dino", "seats"]) {
-      expect(built(`${name}/assets/index.css`)).toBe(css);
-      expect(built(`${name}/assets/index.js`)).toBe(js);
-      expect(built(`${name}/index.html`)).toBe(html);
-    }
+    expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n<title>demo</title>\n`);
+    expect(built("dino/assets/index.css")).toBe(css);
+    expect(built("dino/assets/index.js")).toBe(js);
+    expect(built("dino/index.html")).toBe(html);
   });
 
   const failures = [
-    { name: "a project is missing", options: { remove: "react/seat-booking" }, error: "seats: the project is missing" },
+    { name: "a project is missing", options: { remove: "prac/typing-test" }, error: "typing: the project is missing" },
     {
       name: "dependencies are missing",
       options: { remove: "react/dino-game/node_modules" },

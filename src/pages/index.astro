@@ -1,11 +1,20 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Khalid Ashraf</title>
-  </head>
-  <body>
-    <h1>I build interfaces. Some of them bounce.</h1>
-  </body>
-</html>
+---
+import { hero } from "../content/site";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout>
+  <section>
+    <h1 data-rise>{hero.heading.join(" ")}</h1>
+  </section>
+</Layout>
+
+<style>
+  section {
+    padding-block: 100px;
+  }
+
+  h1 {
+    font-size: clamp(38px, 11.6vw, 86px);
+  }
+</style>

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { outsideRequests } from "./helpers";
 
 const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
 const LIME = "rgb(198, 241, 53)";
@@ -28,11 +29,7 @@ async function drawnFonts(page: Page, locator: Locator) {
 }
 
 test("headings and body text use the site's own fonts", async ({ page, baseURL }) => {
-  const outside: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.protocol.startsWith("http") && url.origin !== baseURL) outside.push(url.href);
-  });
+  const outside = outsideRequests(page, baseURL!);
   await open(page, 1440);
   await page.waitForLoadState("networkidle");
 

@@ -7,7 +7,19 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Changes made to the built files only. Each one must match exactly `count` times. "$&" keeps the match. */
+// Patches change the built files only. Each one must match exactly `count` times. "$&" keeps the match.
+
+const sharedPatches = [
+  {
+    // Keeps the demos out of search results.
+    what: "place for the noindex tag",
+    files: "index.html",
+    find: /(\s*)<title>/g,
+    replace: '$1<meta name="robots" content="noindex">$&',
+    count: 1,
+  },
+];
+
 const typingPatches = [
   {
     what: "fixed 1280px width",
@@ -73,7 +85,7 @@ const demos = [
   const repoDir = resolve(root, repo);
   return {
     name,
-    patches,
+    patches: [...sharedPatches, ...patches],
     repoDir,
     vite: join(repoDir, "node_modules/vite/bin/vite.js"),
     outDir: join(root, "public/demos", name),

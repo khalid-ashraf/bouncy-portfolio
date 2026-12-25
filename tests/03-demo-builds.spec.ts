@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { dev } from "astro";
@@ -41,6 +41,20 @@ test("the demos load cleanly in dev", async ({ page }) => {
   } finally {
     await server.stop();
   }
+});
+
+test("search engines are told to skip the demos", async ({ page }) => {
+  for (const { demo } of demos) {
+    await page.goto(demo);
+    await expect(page.locator("head > meta[name=robots]"), demo).toHaveAttribute("content", "noindex");
+  }
+});
+
+// The demos stay hidden until they match the look of the site.
+test("no page of the built site mentions the demos", () => {
+  const files = globSync("dist/**/*.{html,js}").map((file) => file.replaceAll("\\", "/"));
+  expect(files).toContain("dist/index.html");
+  expect(files.filter((file) => readFileSync(file, "utf8").includes("/demos/"))).toEqual([]);
 });
 
 test("dino stands still until Space is pressed", async ({ page }) => {
@@ -191,6 +205,7 @@ test.describe("build:demos", () => {
 />
 <title>demo</title>
 `;
+  const hiddenTitle = '<meta name="robots" content="noindex">\n<title>demo</title>\n';
   // Stands in for Vite: writes the "built" files to the folder given as --outDir.
   const fakeVite = `
     const { mkdirSync, writeFileSync } = require("node:fs");
@@ -224,7 +239,7 @@ test.describe("build:demos", () => {
     return { status, stderr, built };
   }
 
-  test("patches only the typing test", ({}, testInfo) => {
+  test("hides both demos and patches only the typing test", ({}, testInfo) => {
     const { status, stderr, built } = run(testInfo.outputDir);
     expect(stderr).toBe("");
     expect(status).toBe(0);
@@ -238,10 +253,10 @@ test.describe("build:demos", () => {
         "@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
     );
     expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
-    expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n<title>demo</title>\n`);
+    expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n${hiddenTitle}`);
     expect(built("dino/assets/index.css")).toBe(css);
     expect(built("dino/assets/index.js")).toBe(js);
-    expect(built("dino/index.html")).toBe(html);
+    expect(built("dino/index.html")).toBe(html.replace("<title>demo</title>\n", hiddenTitle));
   });
 
   const failures = [
@@ -250,6 +265,11 @@ test.describe("build:demos", () => {
       name: "dependencies are missing",
       options: { remove: "react/dino-game/node_modules" },
       error: "dino: Vite is missing",
+    },
+    {
+      name: "there is no place for the noindex tag",
+      options: { typing: { html: html.replace("<title>demo</title>", "") } },
+      error: 'typing: expected 1 of "place for the noindex tag" in index.html, but found 0',
     },
     {
       name: "the width is not found",

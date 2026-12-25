@@ -134,6 +134,19 @@ for (const width of [360, 402, 960]) {
   });
 }
 
+test("the notices cover the libraries inside the demos", () => {
+  const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replaceAll("\r\n", "\n");
+  for (const [name, owner] of [
+    ["React", "Meta Platforms, Inc. and affiliates."],
+    ["Tailwind CSS", "Tailwind Labs, Inc."],
+  ]) {
+    const section = notices.split(/^## /m).find((part) => part.startsWith(`${name}\n`));
+    expect(section, name).toContain(`Copyright (c) ${owner}`);
+    expect(section, name).toContain("Permission is hereby granted, free of charge");
+    expect(section, name).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
+  }
+});
+
 // The real repos are not in CI, so these run a copy of the script next to stand-ins for them.
 test.describe("build:demos", () => {
   const css =

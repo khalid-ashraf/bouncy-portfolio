@@ -1,0 +1,26 @@
+# Bouncy portfolio
+
+Khalid Ashraf's personal portfolio, built for fun with [Astro](https://astro.build).
+
+## Setup
+
+You need Node 26.15.1 or a later 26, pnpm 10, and Google Chrome for the tests.
+
+```sh
+pnpm install
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Starts the site for development |
+| `pnpm build` | Builds the site into `dist/` |
+| `pnpm preview` | Serves the last build |
+| `pnpm check` | Checks the types |
+| `pnpm test` | Runs the browser tests against the last build |
+| `pnpm verify` | Runs the type check, the build and all tests, and stops at the first failure |
+
+## Licences
+
+Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

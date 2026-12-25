@@ -70,9 +70,9 @@ test("typing the shown text correctly changes the stats", async ({ page }) => {
   await expect(wpm).toHaveText("WPM: 0");
   await expect(accuracy).toHaveText("Accuracy: 0%");
 
-  // Each letter is its own element, and the spaces are non-breaking.
+  // Each letter is its own element.
   const letters = await page.locator(".cursor-text > span").allTextContents();
-  const start = letters.slice(0, 20).join("").replaceAll("\u00a0", " ");
+  const start = letters.slice(0, 20).join("");
   expect(start).toMatch(/^[a-z]+ [a-z ]+$/);
   await page.keyboard.type(start);
 
@@ -88,21 +88,58 @@ test("clicking a free seat selects it", async ({ page }) => {
   await expect(seat).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the typing demo does not scroll sideways at 960px", async ({ page }) => {
-  await page.setViewportSize({ width: 960, height: 600 });
-  await page.goto(demoUrl("typing"));
-  await expect(page.locator(".cursor-text")).toBeVisible();
-  const { scrollWidth, clientWidth } = await page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return { scrollWidth, clientWidth };
+/** The words of the typing text whose letters are not all on one line. */
+const brokenWords = (page: Page) =>
+  page.locator(".cursor-text").evaluate((text) => {
+    const broken: string[] = [];
+    let word = "";
+    let tops = new Set<number>();
+    for (const letter of [...text.children, null]) {
+      if (letter?.textContent?.trim()) {
+        word += letter.textContent;
+        tops.add(letter.getBoundingClientRect().top);
+      } else {
+        if (tops.size > 1) broken.push(word);
+        word = "";
+        tops = new Set();
+      }
+    }
+    return broken;
   });
-  expect(clientWidth).toBe(960);
-  expect(scrollWidth).toBe(960);
-});
+
+for (const width of [360, 402, 960]) {
+  test(`the typing demo fits a ${width}px screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 874 });
+    await page.goto(demoUrl("typing"));
+    const text = page.locator(".cursor-text");
+    let shown = (await text.textContent())!;
+    // "Easy" is chosen at the start, so it comes last.
+    for (const name of ["Medium", "Hard", "Easy"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.click();
+      await expect(text).not.toHaveText(shown);
+      shown = (await text.textContent())!;
+      expect(shown.split(/\s/).length, "the text has words").toBeGreaterThan(10);
+
+      const { scrollWidth, clientWidth } = await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return { scrollWidth, clientWidth };
+      });
+      expect(clientWidth).toBe(width);
+      expect(scrollWidth).toBe(width);
+      // Wider screens keep the original look, which breaks words.
+      if (width < 960) expect(await brokenWords(page)).toEqual([]);
+    }
+  });
+}
 
 // The real repos are not in CI, so these run a copy of the script next to stand-ins for them.
 test.describe("build:demos", () => {
-  const css = "#root{width:1280px;margin:0 auto}";
+  const css =
+    "#root{width:1280px;margin:0 auto}" +
+    ".justify-between{justify-content:space-between}.whitespace-pre-wrap{white-space:pre-wrap}";
+  const js = 'const show=l=>l===" "?"\u00a0":l;';
   const html = `<link
   rel="icon"
   href="/vite.svg"
@@ -125,15 +162,16 @@ test.describe("build:demos", () => {
   // Stands in for Vite: writes the "built" files to the folder given as --outDir.
   const fakeVite = `
     const { mkdirSync, writeFileSync } = require("node:fs");
-    const { css, html } = require("../built.json");
+    const { css, js, html } = require("../built.json");
     const outDir = process.argv[process.argv.indexOf("--outDir") + 1];
     mkdirSync(outDir + "/assets", { recursive: true });
     writeFileSync(outDir + "/assets/index.css", css);
+    writeFileSync(outDir + "/assets/index.js", js);
     writeFileSync(outDir + "/index.html", html);
   `;
 
-  /** Runs the script with a typing test that builds to the given files. */
-  function run(dir: string, { typing = { css, html }, remove = "" } = {}) {
+  /** Runs the script. The typing test builds to the given `css`, `js` or `html`, if any. */
+  function run(dir: string, { typing = {}, remove = "" }: { typing?: object; remove?: string } = {}) {
     const write = (path: string, text: string) => {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), text);
@@ -141,7 +179,7 @@ test.describe("build:demos", () => {
     for (const repo of ["react/dino-game", "prac/typing-test", "react/seat-booking"]) {
       const vite = `${repo}/node_modules/vite`;
       write(`${vite}/package.json`, '{ "type": "commonjs" }');
-      write(`${vite}/built.json`, JSON.stringify(repo.endsWith("typing-test") ? typing : { css, html }));
+      write(`${vite}/built.json`, JSON.stringify({ css, js, html, ...(repo.endsWith("typing-test") && typing) }));
       write(`${vite}/bin/vite.js`, fakeVite);
     }
     if (remove) rmSync(join(dir, remove), { recursive: true });
@@ -158,10 +196,18 @@ test.describe("build:demos", () => {
     const { status, stderr, built } = run(testInfo.outputDir);
     expect(stderr).toBe("");
     expect(status).toBe(0);
-    expect(built("typing/assets/index.css")).toBe("#root{width:100%;max-width:1280px;margin:0 auto}");
+    expect(built("typing/assets/index.css")).toBe(
+      "#root{width:100%;max-width:1280px;margin:0 auto}" +
+        ".justify-between{justify-content:space-between}" +
+        "@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}" +
+        ".whitespace-pre-wrap{white-space:pre-wrap}" +
+        "@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
+    );
+    expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
     expect(built("typing/index.html")).toBe('<link\n  rel="icon"\n  href="data:,"\n/>\n<title>demo</title>\n');
     for (const name of ["dino", "seats"]) {
       expect(built(`${name}/assets/index.css`)).toBe(css);
+      expect(built(`${name}/assets/index.js`)).toBe(js);
       expect(built(`${name}/index.html`)).toBe(html);
     }
   });
@@ -175,18 +221,33 @@ test.describe("build:demos", () => {
     },
     {
       name: "the width is not found",
-      options: { typing: { css: "", html } },
+      options: { typing: { css: css.replace("1280px", "100%") } },
       error: 'typing: expected 1 of "fixed 1280px width" in assets/*.css, but found 0',
     },
     {
       name: "a font link is gone",
-      options: { typing: { css, html: html.replace("https://fonts.gstatic.com", "/") } },
+      options: { typing: { html: html.replace("https://fonts.gstatic.com", "/") } },
       error: 'typing: expected 3 of "Google Fonts links" in index.html, but found 2',
     },
     {
       name: "the icon is found twice",
-      options: { typing: { css, html: html + '<link href="/vite.svg">' } },
+      options: { typing: { html: html + '<link href="/vite.svg">' } },
       error: 'typing: expected 1 of "missing icon" in index.html, but found 2',
+    },
+    {
+      name: "the spaces are not found",
+      options: { typing: { js: js.replace("\u00a0", " ") } },
+      error: 'typing: expected 1 of "non-breaking space" in assets/*.js, but found 0',
+    },
+    {
+      name: "the typing text rule is not found",
+      options: { typing: { css: css.replace("pre-wrap}", "pre-line}") } },
+      error: 'typing: expected 1 of "typing text rule" in assets/*.css, but found 0',
+    },
+    {
+      name: "the header row rule is found twice",
+      options: { typing: { css: css + ".justify-between{justify-content:space-between}" } },
+      error: 'typing: expected 1 of "header row rule" in assets/*.css, but found 2',
     },
   ];
   for (const { name, options, error } of failures) {

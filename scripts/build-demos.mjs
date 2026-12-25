@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Changes made to the built files only. Each one must match exactly `count` times. */
+/** Changes made to the built files only. Each one must match exactly `count` times. "$&" keeps the match. */
 const typingPatches = [
   {
     what: "fixed 1280px width",
@@ -29,6 +29,30 @@ const typingPatches = [
     files: "index.html",
     find: /href="\/vite\.svg"/g,
     replace: 'href="data:,"',
+    count: 1,
+  },
+  {
+    // The app shows every space as a non-breaking one, so lines could only break inside words.
+    what: "non-breaking space",
+    files: "assets/*.js",
+    find: /===" "\?"\u00a0"/g,
+    replace: '===" "?" "',
+    count: 1,
+  },
+  {
+    // Undoes the change above on wide screens, to keep the original look there.
+    what: "typing text rule",
+    files: "assets/*.css",
+    find: /\.whitespace-pre-wrap\{white-space:pre-wrap\}/g,
+    replace: "$&@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
+    count: 1,
+  },
+  {
+    // On narrow screens, the difficulty buttons move under the stats instead of off the edge.
+    what: "header row rule",
+    files: "assets/*.css",
+    find: /\.justify-between\{justify-content:space-between\}/g,
+    replace: "$&@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
     count: 1,
   },
 ];
@@ -65,11 +89,9 @@ function patch({ name, outDir }, { what, files, find, replace, count }) {
   let found = 0;
   for (const file of globSync(files, { cwd: outDir })) {
     const path = join(outDir, file);
-    const patched = readFileSync(path, "utf8").replace(find, () => {
-      found++;
-      return replace;
-    });
-    writeFileSync(path, patched);
+    const text = readFileSync(path, "utf8");
+    found += text.match(find)?.length ?? 0;
+    writeFileSync(path, text.replace(find, replace));
   }
   if (found !== count) {
     throw new Error(`${name}: expected ${count} of "${what}" in ${files}, but found ${found}`);

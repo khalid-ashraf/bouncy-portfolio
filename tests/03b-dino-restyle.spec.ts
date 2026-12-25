@@ -227,7 +227,9 @@ test("the game has the colours, fonts and focus ring of the site", async ({ page
     await expect(page.getByRole("button", { name: "Test" })).toBeFocused();
     return page.getByRole("button", { name: "Test" }).evaluate((button) => {
       const { color, backgroundColor, fontFamily } = getComputedStyle(document.body);
-      const { outline, outlineOffset } = getComputedStyle(button);
+      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
+      const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(button);
+      const outline = { outlineColor, outlineStyle, outlineWidth, outlineOffset };
       const names = ["--bg", "--card", "--fg", "--fg-muted", "--border", "--border-strong", "--accent", "--on-accent"];
       const colours = names.map((name) => {
         button.style.backgroundColor = `var(${name})`;
@@ -235,12 +237,16 @@ test("the game has the colours, fonts and focus ring of the site", async ({ page
       });
       button.style.fontFamily = "var(--font-heading)";
       const headingFont = getComputedStyle(button).fontFamily;
-      return { color, backgroundColor, fontFamily, outline, outlineOffset, colours, headingFont };
+      return { color, backgroundColor, fontFamily, outline, colours, headingFont };
     });
   };
   await page.goto("/");
   const site = await look();
-  expect(site.outline).toBe("rgb(198, 241, 53) solid 2px");
+  expect(site.outline).toMatchObject({
+    outlineColor: "rgb(198, 241, 53)",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+  });
   // Before the game runs, because it sets two of the variables itself.
   await page.route("**/*.js", (route) => route.abort());
   await page.goto(url);

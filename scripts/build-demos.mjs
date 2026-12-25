@@ -51,11 +51,13 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Text in a canvas does not wait for its font, so the game does.
+    // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
     what: "start of the app",
     files: "assets/*.js",
     find: /\(0,[\w$]+\.createRoot\)/g,
-    replace: "await Promise.allSettled([...document.fonts].map(font=>font.load()));$&",
+    replace:
+      "await Promise.race([Promise.allSettled([...document.fonts].map(font=>font.load()))," +
+      "new Promise(done=>setTimeout(done,3e3))]);$&",
     count: 1,
   },
   {

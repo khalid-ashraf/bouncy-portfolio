@@ -220,6 +220,13 @@ test("the first frame already has the site's font", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-fonts", "loaded,loaded");
 });
 
+test("the game starts without a font that never arrives", async ({ page }) => {
+  await page.route("**/inter-*.woff2", () => {});
+  // The page's load event may wait for the font too.
+  await page.goto(url, { waitUntil: "commit" });
+  await expect(page.locator("canvas")).toBeVisible({ timeout: 10_000 });
+});
+
 test("there is no theme button, and no gap where it was", async ({ page }) => {
   await openDino(page, url);
   await expect(page.getByRole("button")).toHaveCount(0);

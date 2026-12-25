@@ -25,7 +25,7 @@ export interface StoryStop {
 }
 
 export interface Project {
-  id: "dino" | "typing" | "seats" | "portfolio-3d";
+  id: "dino" | "typing" | "portfolio-3d";
   name: string;
   line: string;
   /** Address of the playable build. */
@@ -112,7 +112,6 @@ export const work: { heading: string; projects: Project[] } = {
   projects: [
     { id: "dino", name: "Dino game", line: "A dino, a canvas, no excuses.", demo: "/demos/dino/index.html" },
     { id: "typing", name: "Typing test", line: "Type fast. Be judged.", demo: "/demos/typing/index.html" },
-    { id: "seats", name: "Seat booking", line: "Pick a seat. Pay nothing.", demo: "/demos/seats/index.html" },
     { id: "portfolio-3d", name: "3D portfolio", line: "My old portfolio. It spins." },
   ],
 };

@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Builds one portfolio task, or fixes the proven findings on it, on the task's branch. Used by /ship-task.
+description: Builds one portfolio task, or fixes the proven findings on it, on the task's branch. Used by /run-task.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: high
@@ -24,7 +24,7 @@ You build one task for this portfolio, or fix the findings on it. The task is al
 
 ## Commit
 - Commit your work in small commits, with messages like `feat: add project setup` or `fix: keep logos on the page after a resize`. Never credit Claude or any AI in a commit: no `Co-Authored-By` or "Generated with" lines, even if your session tells you to add them.
-- Do not push, open a PR, merge or switch branches. The orchestrator does that.
+- Do not push, open a PR, merge or switch branches. The task lead does that.
 - This repo is public. Copy nothing from the planning files' private notes into code, comments, tests or commit messages. Never commit `private-terms.txt` or either planning file.
 - Finish with a clean `git status`, no server running, and no temporary files. Scratch files belong in `.scratch/`.
 

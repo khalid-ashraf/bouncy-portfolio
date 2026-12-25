@@ -34,6 +34,14 @@ async function dino(page: Page) {
   return { top: Math.min(...rects.map(({ y }) => y)), bottom: Math.max(...rects.map(({ y, h }) => y + h)) };
 }
 
+/** Lets a test reach the game once it is running, to put things where it needs them. */
+const exposeGame = (page: Page) =>
+  page.route("**/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace("collides(){", "$&window.dinoGame=this;");
+    await route.fulfill({ response, body });
+  });
+
 const isOver = async (page: Page) => (await lastFrame(page)).texts.some(({ text }) => text === "GAME OVER");
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -130,12 +138,7 @@ test("the hint, the score and GAME OVER use the site's fonts and colours", async
 });
 
 test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ page }) => {
-  // Lets the test reach the game, to put things behind the words.
-  await page.route("**/*.js", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace("collides(){", "$&window.dinoGame=this;");
-    await route.fulfill({ response, body });
-  });
+  await exposeGame(page);
   // Chrome moves a canvas that is read often off the graphics card, which changes the edges of its
   // letters. This keeps it off from the start, so two frames can be compared.
   await page.addInitScript(() => {
@@ -175,6 +178,29 @@ test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ pag
     expect(new Set(flyer), "the whole flyer or none of it").toEqual(new Set([whole, 0]));
   }
   expect(new Set(seen.clouds), "no clouds, like the rest of the sky").toEqual(new Set([0]));
+});
+
+test("flyers stay in sight all the way across the screen during play", async ({ page }) => {
+  await exposeGame(page);
+  await openDino(page, url);
+  await page.keyboard.press("Space");
+  await page.clock.runFor(100);
+
+  const parts = await page.evaluate(() => {
+    const count = (obstacles: object[]) => {
+      Object.assign(window.dinoGame, { obstacles });
+      window.dinoGame.draw();
+      return window.dinoFrame.rects.length;
+    };
+    const empty = count([]);
+    const places = Array.from({ length: 160 }, (_, i) => -40 + i * 4);
+    // The three heights they fly at.
+    return [30, 60, 84].map((y) =>
+      places.map((x) => count([{ kind: "ptera", x, y, w: 46, h: 40, frame: 0 }]) - empty),
+    );
+  });
+  // Four parts for the body, two for the wings, and an eye.
+  for (const flyer of parts) expect(new Set(flyer)).toEqual(new Set([7]));
 });
 
 test("the first frame already has the site's font", async ({ page }) => {

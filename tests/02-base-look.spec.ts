@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { outsideRequests } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { drawnFonts, outsideRequests } from "./helpers";
 
 const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
 const LIME = "rgb(198, 241, 53)";
@@ -12,20 +12,6 @@ async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
-}
-
-/** The font files the browser really drew the element's own text with. */
-async function drawnFonts(page: Page, locator: Locator) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("DOM.enable");
-  await cdp.send("CSS.enable");
-  await locator.evaluate((el) => el.setAttribute("data-font-probe", ""));
-  const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-font-probe]" });
-  const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-  await locator.evaluate((el) => el.removeAttribute("data-font-probe"));
-  await cdp.detach();
-  return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
 }
 
 test("headings and body text use the site's own fonts", async ({ page, baseURL }) => {

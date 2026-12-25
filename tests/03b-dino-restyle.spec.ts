@@ -5,6 +5,12 @@ import { buildStandIns, standIns } from "./demo-stand-ins";
 import { autoplay, crash, lastFrame, openDino } from "./dino";
 import { drawnFonts } from "./helpers";
 
+declare global {
+  interface Window {
+    dinoGame: { ctx: CanvasRenderingContext2D; draw(): void };
+  }
+}
+
 const url = work.projects.find(({ id }) => id === "dino")!.demo!;
 const BLACK = "#000000";
 const TEXT = "#f5f5f5";
@@ -121,6 +127,54 @@ test("the hint, the score and GAME OVER use the site's fonts and colours", async
   const steps = middles.slice(1).map((middle, i) => middle - middles[i]);
   steps.splice(4, 1); // From the high score to the score.
   for (const step of steps) expect(step).toBeCloseTo(steps[0], 3);
+});
+
+test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ page }) => {
+  // Lets the test reach the game, to put things behind the words.
+  await page.route("**/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace("collides(){", "$&window.dinoGame=this;");
+    await route.fulfill({ response, body });
+  });
+  // Chrome moves a canvas that is read often off the graphics card, which changes the edges of its
+  // letters. This keeps it off from the start, so two frames can be compared.
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+      return getContext.call(this, type, { willReadFrequently: true });
+    } as typeof getContext;
+  });
+  await openDino(page, url);
+  await crash(page);
+  expect(await isOver(page)).toBe(true);
+
+  const seen = await page.evaluate(() => {
+    const game = window.dinoGame;
+    const { width, height } = game.ctx.canvas;
+    const draw = (clouds: object[], obstacles: object[]) => {
+      Object.assign(game, { clouds, obstacles });
+      game.draw();
+      return new Uint32Array(game.ctx.getImageData(0, 0, width, height).data.buffer);
+    };
+    const empty = draw([], []);
+    /** How many pixels of the thing can be seen. */
+    const count = (pixels: Uint32Array) => pixels.filter((pixel, i) => pixel !== empty[i]).length;
+
+    // From the left of the words to the right of them.
+    const places = Array.from({ length: 90 }, (_, i) => 100 + i * 4);
+    const flyers = [0, 1].map((frame) =>
+      places.map((x) => count(draw([], [{ kind: "ptera", x, y: 30, w: 46, h: 40, frame }]))),
+    );
+    const clouds = [30, 40, 52, 60, 71].flatMap((y) => places.map((x) => count(draw([{ x, y }], []))));
+    return { flyers, clouds };
+  });
+  for (const flyer of seen.flyers) {
+    const whole = flyer[0];
+    expect(whole).toBeGreaterThan(0);
+    expect(flyer.at(-1)).toBe(whole);
+    expect(new Set(flyer), "the whole flyer or none of it").toEqual(new Set([whole, 0]));
+  }
+  expect(new Set(seen.clouds), "no clouds, like the rest of the sky").toEqual(new Set([0]));
 });
 
 test("the first frame already has the site's font", async ({ page }) => {
@@ -291,6 +345,8 @@ test.describe("build:demos", () => {
     { what: "score text", needs: "`HI ", expected: 2 },
     { what: "score width", needs: ".width+14" },
     { what: "sky drawing", needs: "this.drawSky(" },
+    { what: "cloud drawing", needs: "of this.clouds)" },
+    { what: "obstacle drawing", needs: "of this.obstacles)" },
     { what: "game over font", needs: "bold 18px" },
     { what: "game over text", needs: "G A M E" },
   ];

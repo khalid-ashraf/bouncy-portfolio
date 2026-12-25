@@ -157,6 +157,23 @@ const dinoPatches = [
     count: 1,
   },
   {
+    // Clouds behind the words made them hard to read too.
+    what: "cloud drawing",
+    files: "assets/*.js",
+    find: /for\(let [\w$]+ of this\.clouds\)(?=[\w$]+\([\w$]+,)/g,
+    replace: "if(this.state!==`crashed`)$&",
+    count: 1,
+  },
+  {
+    // Leaves out a flyer behind "GAME OVER", which is 168 wide around 300, with its bottom at 55.
+    // The flyer that ended the game is never there, and the cacti are all lower.
+    what: "obstacle drawing",
+    files: "assets/*.js",
+    find: /(for\(let [\w$]+ of this\.obstacles)\)(?=[\w$]+\.kind===)/g,
+    replace: "$1.filter(({x,y,w})=>this.state!==`crashed`||y>55||x+w<206||x>394))",
+    count: 1,
+  },
+  {
     what: "game over font",
     files: "assets/*.js",
     find: /`bold 18px "Courier New", monospace`/g,
@@ -164,14 +181,10 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // The outline keeps the words readable in front of a cloud or a flyer, and is wide enough
-    // to leave no bits of them between the letters.
     what: "game over text",
     files: "assets/*.js",
     find: /([\w$]+)\.fillText\(`G A M E   O V E R`,([\w$]+),55\)/g,
-    replace:
-      `$1.strokeStyle=\`${siteValue("--bg")}\`,$1.lineWidth=14,$1.lineJoin=\`round\`,$1.letterSpacing=\`-1.17px\`,` +
-      "$1.strokeText(`GAME OVER`,$2,55),$1.fillText(`GAME OVER`,$2,55),$1.letterSpacing=`0px`",
+    replace: "$1.letterSpacing=`-1.17px`,$1.fillText(`GAME OVER`,$2,55),$1.letterSpacing=`0px`",
     count: 1,
   },
 ];

@@ -22,11 +22,15 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
-- **Do not wait in real time.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`. Ten seconds of play then take under a second.
-- Keep one short check on the real clock for anything that moves, because a stopped clock can hide real timing problems.
-- Where the clock must run, wait for a state (`expect.poll`, `waitForFunction`) instead of a fixed time.
+- **Do not wait in real time for JavaScript.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`.
+- `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
+- With a stopped clock, measure "settled" with `runFor`, never in real time: nothing moves while the clock stands still, so it would always look settled.
+- Check anything that moves on the real clock at least once. Where the task or the plan gives a number of runs, widths or a time limit, do all of those on the real clock.
+- Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Run anything that measures timing or motion alone.
-- Start a command that may take over a minute with `run_in_background`, and do other work that does not depend on it meanwhile. Read its full result before you report, and never finish while it is running.
+- Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
+- **Run builds and `pnpm verify` alone**, also in the background. They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
+- When you run a single test, run `pnpm build` first if anything outside `tests/` changed, because the tests use the built site.
 
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. To break something on purpose, use a temporary copy of the project.

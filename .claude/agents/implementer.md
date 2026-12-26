@@ -22,6 +22,14 @@ You build one task for this portfolio, or fix the findings on it. The task is al
 - If a finding is wrong, do not "fix" it. Say why, with evidence.
 - If the task and the plan disagree, or you need a decision only Khalid can make, stop and report it.
 
+## Save time, not checks
+Run every check you normally would, just without the waiting.
+- **Do not wait in real time.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`. Ten seconds of play then take under a second.
+- Keep one short check on the real clock for anything that moves, because a stopped clock can hide real timing problems.
+- Where the clock must run, wait for a state (`expect.poll`, `waitForFunction`) instead of a fixed time.
+- Start a command that may take over a minute with `run_in_background`, and do other work that does not depend on it meanwhile. Read its full result before you report, and never finish while it is running.
+- While you work, run only the tests you are changing. Run the full `pnpm verify` before you report.
+
 ## Commit
 - Commit your work in small commits, with messages like `feat: add project setup` or `fix: keep logos on the page after a resize`. Never credit Claude or any AI in a commit: no `Co-Authored-By` or "Generated with" lines, even if your session tells you to add them.
 - Do not push, open a PR, merge or switch branches. The task lead does that.

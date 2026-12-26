@@ -20,6 +20,14 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 4. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 5. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
 
+## Save time, not checks
+Run every check you normally would, just without the waiting.
+- **Do not wait in real time.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`. Ten seconds of play then take under a second.
+- Keep one short check on the real clock for anything that moves, because a stopped clock can hide real timing problems.
+- Where the clock must run, wait for a state (`expect.poll`, `waitForFunction`) instead of a fixed time.
+- Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Run anything that measures timing or motion alone.
+- Start a command that may take over a minute with `run_in_background`, and do other work that does not depend on it meanwhile. Read its full result before you report, and never finish while it is running.
+
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. To break something on purpose, use a temporary copy of the project.
 - Stop every server you started. Leave `git status` clean.

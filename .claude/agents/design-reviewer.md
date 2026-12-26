@@ -21,6 +21,14 @@ In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", th
 5. Compare sizes, angles, colours, spacing and copy with the plan. Measure them in the browser instead of guessing.
 6. Look for clipped or overlapping text, single words left alone on a line, weak contrast, uneven spacing, cut-off corners, and anything that looks accidental instead of deliberately crooked.
 
+## Save time, not checks
+Run every check you normally would, just without the waiting.
+- **Do not wait in real time.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`. Ten seconds of play then take under a second.
+- Keep one short check on the real clock for anything that moves, because a stopped clock can hide real timing problems.
+- Where the clock must run, wait for a state (`expect.poll`, `waitForFunction`) instead of a fixed time.
+- Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Run anything that measures timing or motion alone.
+- Start a command that may take over a minute with `run_in_background`, and do other work that does not depend on it meanwhile. Read its full result before you report, and never finish while it is running.
+
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop your server.
 - The plan's design is approved. Judge how well it was built, not whether you would have designed it differently.

@@ -36,6 +36,14 @@ Give one of these, or leave the finding out:
 
 **Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. Do not report personal taste. No findings is a good result.
 
+## Save time, not checks
+Run every check you normally would, just without the waiting.
+- **Do not wait in real time.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`. Ten seconds of play then take under a second.
+- Keep one short check on the real clock for anything that moves, because a stopped clock can hide real timing problems.
+- Where the clock must run, wait for a state (`expect.poll`, `waitForFunction`) instead of a fixed time.
+- Start a command that may take over a minute with `run_in_background`, and do other work that does not depend on it meanwhile. Read its full result before you report, and never finish while it is running.
+- To prove that a test catches a broken feature, run only that test, not the whole suite.
+
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop every server you started.
 - CI already runs `pnpm verify`. Run single tests when you need proof.

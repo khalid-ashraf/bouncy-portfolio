@@ -25,12 +25,13 @@ In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", th
 Run every check you normally would, just without the waiting.
 - **Do not wait in real time for JavaScript.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
+- Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.
 - With a stopped clock, measure "settled" with `runFor`, never in real time: nothing moves while the clock stands still, so it would always look settled.
-- Check anything that moves on the real clock at least once. Where the task or the plan gives a number of runs, widths or a time limit, do all of those on the real clock.
+- Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Run anything that measures timing or motion alone.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
-- **Run builds and `pnpm verify` alone**, also in the background. They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
+- **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
 
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop your server.

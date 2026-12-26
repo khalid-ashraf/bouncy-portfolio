@@ -3,8 +3,8 @@
 // dist/ may be from other code. CI always runs everything, and so does "--fresh".
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const recordFile = join(root, "node_modules/.cache/verify.json");
@@ -31,12 +31,15 @@ function fingerprint() {
     const settings = Object.entries(process.env).filter(([name]) => /^(ASTRO|NODE|PLAYWRIGHT|PUBLIC|PW|VITE)_/.test(name));
     const hash = createHash("sha256").update(JSON.stringify([process.version, process.platform, settings.sort()]));
     const listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0").filter(Boolean);
+    const realRoot = realpathSync.native(root);
     for (const file of [...new Set(listed)].sort().concat("node_modules/.pnpm/lock.yaml")) {
       const path = join(root, file);
       // A deleted file is still listed until the deletion is committed.
       if (!existsSync(path)) continue;
+      // On Windows, Git does not notice a rename that only changes upper or lower case.
+      const nameOnDisk = relative(realRoot, realpathSync.native(path));
       const content = readFileSync(path);
-      hash.update(`${file}\0${content.length}\0`).update(content);
+      hash.update(`${file}\0${nameOnDisk}\0${content.length}\0`).update(content);
     }
     return hash.digest("hex");
   } catch {
@@ -54,10 +57,20 @@ function readRecord() {
   }
 }
 
+/** A record that cannot be saved does not change the result of this run. */
 function writeRecord(record) {
-  mkdirSync(dirname(recordFile), { recursive: true });
-  writeFileSync(recordFile, JSON.stringify(record));
+  // Without installed packages there is nothing to remember, and nowhere to put it.
+  if (!existsSync(join(root, "node_modules"))) return;
+  try {
+    mkdirSync(dirname(recordFile), { recursive: true });
+    writeFileSync(recordFile, JSON.stringify(record));
+  } catch (error) {
+    console.warn(`\nWARNING: could not save the result, so use "pnpm verify --fresh" next time. ${error.message}`);
+  }
 }
+
+/** Whether another run on this project failed since this one started. */
+const failedMeanwhile = () => readRecord().failedAt >= startedAt;
 
 function run(script) {
   const { status, error } = spawnSync(`pnpm run ${script}`, { cwd: root, stdio: "inherit", shell: true });
@@ -76,8 +89,8 @@ function reuse() {
   if (!files || files !== passed || !(age >= 0 && age < maxAgeHours * 3_600_000)) return false;
 
   run("build");
-  if (fingerprint() !== files) {
-    console.log("\nA file changed during the build, so everything runs.");
+  if (fingerprint() !== files || failedMeanwhile()) {
+    console.log("\nA file changed or another run failed during the build, so everything runs.");
     return false;
   }
   console.log(`\nREUSED: the type check and all tests passed on exactly these files at ${new Date(passedAt).toISOString()}.`);
@@ -87,10 +100,12 @@ function reuse() {
 
 function runEverything() {
   const files = fingerprint();
+  // Forgets any earlier pass now, in case this run is stopped before it can say that it failed.
+  writeRecord({ failedAt: readRecord().failedAt });
   for (const script of ["check", "build", "test:all"]) run(script);
   // If a file changed during the run, it is unclear what passed. And a run that failed
   // in the meantime counts more than this pass.
-  if (files && fingerprint() === files && !(readRecord().failedAt >= startedAt)) {
+  if (files && fingerprint() === files && !failedMeanwhile()) {
     writeRecord({ files, passedAt: Date.now() });
   }
 }

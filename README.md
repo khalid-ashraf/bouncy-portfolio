@@ -19,6 +19,7 @@ pnpm install
 | `pnpm preview` | Serves the last build |
 | `pnpm check` | Checks the types |
 | `pnpm test` | Runs the browser tests against the last build |
+| `pnpm test:all` | Runs the same tests, up to four at once, and then the ones tagged `@timing` alone |
 | `pnpm verify` | Runs the type check, the build and all tests, and stops at the first failure |
 | `pnpm build:demos` | Rebuilds the playable projects in `public/demos/`. Needs their repos next to this one, in `../react/` and `../prac/`. Run it again after changing the colours, fonts or focus ring in `global.css` |
 

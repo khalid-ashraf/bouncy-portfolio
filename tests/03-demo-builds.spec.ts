@@ -56,7 +56,7 @@ test("no page of the built site mentions the demos", () => {
   expect(files.filter((file) => readFileSync(file, "utf8").includes("/demos/"))).toEqual([]);
 });
 
-test("dino stands still until Space is pressed", async ({ page }) => {
+test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("dino"));
   const canvas = page.locator("canvas");
   const draw = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
@@ -76,7 +76,7 @@ test("dino stands still until Space is pressed", async ({ page }) => {
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-test("typing the shown text correctly changes the stats", async ({ page }) => {
+test("typing the shown text correctly changes the stats", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("typing"));
   const wpm = page.getByText(/^WPM:/);
   const accuracy = page.getByText(/^Accuracy:/);

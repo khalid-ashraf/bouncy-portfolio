@@ -13,7 +13,7 @@
     "check": "astro check",
     "build:demos": "node scripts/build-demos.mjs",
     "test": "playwright test",
-    "test:all": "playwright test --grep-invert @timing --fully-parallel --workers=4 && playwright test --grep @timing",
+    "test:all": "playwright test --config playwright.parallel.config.ts && playwright test --grep @timing",
     "verify": "astro check && astro build && pnpm test:all"
   },
   "dependencies": {

@@ -17,7 +17,7 @@ You build one task for this portfolio, or fix the findings on it. The task is al
 
 ## Build
 - Stay on the branch you were given. Do only this task, or only these findings. Report anything else you notice.
-- Write the task's tests. Tag every test that depends on real time or real motion with `@timing`, so that `pnpm verify` runs it alone. On a fix round, first add a test that fails because of the bug, where a test can show it.
+- Write the task's tests. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`, so that `pnpm verify` runs it alone. On a fix round, first add a test that fails because of the bug, where a test can show it.
 - Run `pnpm verify` and fix what fails. Never weaken, skip or delete a test, and never add retries, to get a pass.
 - If a finding is wrong, do not "fix" it. Say why, with evidence.
 - If the task and the plan disagree, or you need a decision only Khalid can make, stop and report it.

@@ -141,3 +141,37 @@ test("typing never scrolls the page in a low window", async ({ page }) => {
   await expect(page.locator(".cursor-text .text-green-600")).toHaveCount(30);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+for (const { width, height } of [
+  { width: 360, height: 640 },
+  { width: 402, height: 874 },
+]) {
+  test(`after a restart at ${width}px wide, the new text starts on the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    const reset = page.getByRole("button", { name: "Reset" });
+    const restarts = {
+      mouse: () => reset.click(),
+      keyboard: async () => {
+        await page.keyboard.press("Tab");
+        await expect(reset).toBeFocused();
+        await page.keyboard.press("Enter");
+      },
+    };
+    for (const name of ["Easy", "Medium", "Hard"]) {
+      await chooseType(page, name);
+      for (const [by, restart] of Object.entries(restarts)) {
+        const before = await shownText(page);
+        await reset.scrollIntoViewIfNeeded();
+        expect(await page.evaluate(() => window.scrollY), "Reset is further down").toBeGreaterThan(0);
+        await restart();
+        await expect.poll(() => shownText(page)).not.toBe(before);
+        await expect(lettersOf(page).first(), `${name}, by ${by}`).toBeInViewport({ ratio: 1 });
+
+        await page.keyboard.type((await shownText(page))[0]);
+        await expect(lettersOf(page).first()).toHaveClass(/text-green/);
+        await expect(lettersOf(page).first()).toBeInViewport({ ratio: 1 });
+      }
+    }
+  });
+}

@@ -77,6 +77,42 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
+/** How much of one second the page keeps the processor busy, from 0 to 1. */
+async function busyShare(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const read = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    return Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
+  };
+  const before = await read();
+  await page.waitForTimeout(1000);
+  const after = await read();
+  await cdp.detach();
+  return (after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp);
+}
+
+// The typing test once rendered itself again and again, and took a whole processor core.
+for (const { id, demo } of demos) {
+  test(`the ${id} demo does nothing while nobody plays`, { tag: "@timing" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      const request = window.requestAnimationFrame;
+      window.requestAnimationFrame = (callback) => {
+        document.documentElement.dataset.frames = String(Number(document.documentElement.dataset.frames ?? 0) + 1);
+        return request(callback);
+      };
+    });
+    await page.goto(demo);
+    await expect(page.locator("#root > *").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    const frames = () => page.evaluate(() => document.documentElement.dataset.frames);
+    const before = await frames();
+    expect(await busyShare(page)).toBeLessThan(0.3);
+    expect(await frames(), "no new frames").toBe(before);
+  });
+}
+
 test("typing the shown text correctly changes the stats", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("typing"));
   const wpm = page.getByText(/^WPM:/);

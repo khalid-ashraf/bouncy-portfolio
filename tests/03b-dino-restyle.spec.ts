@@ -227,6 +227,20 @@ test("the game starts without a font that never arrives", { tag: "@timing" }, as
   await expect(page.locator("canvas")).toBeVisible({ timeout: 10_000 });
 });
 
+test("the picture comes back after the browser cleared the canvas", async ({ page }) => {
+  await openDino(page, url);
+  const picture = () => page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const before = await picture();
+  // What happens when the graphics driver restarts.
+  await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+    canvas.width = canvas.width;
+  });
+  expect(await picture(), "the canvas is empty").not.toBe(before);
+  await page.locator("canvas").dispatchEvent("contextrestored");
+  await page.clock.runFor(100);
+  expect(await picture()).toBe(before);
+});
+
 test("there is no theme button, and no gap where it was", async ({ page }) => {
   await openDino(page, url);
   await expect(page.getByRole("button")).toHaveCount(0);

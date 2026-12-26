@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { dev } from "astro";
 import { work } from "../src/content/site";
 import { buildStandIns, standIns } from "./demo-stand-ins";
-import { outsideRequests } from "./helpers";
+import { countFrames, expectIdle, outsideRequests } from "./helpers";
 
 const demos = work.projects.flatMap(({ id, demo }) => (demo ? [{ id, demo }] : []));
 const demoUrl = (id: string) => demos.find((demo) => demo.id === id)!.demo;
@@ -77,51 +77,10 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-/** Checks for one second that the page asks for no frames, changes nothing and leaves the processor alone. */
-async function expectIdle(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Performance.enable");
-  const read = async () => {
-    const { metrics } = await cdp.send("Performance.getMetrics");
-    return Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
-  };
-  await page.evaluate(() => {
-    document.documentElement.dataset.changes = "0";
-    new MutationObserver((changes) => {
-      const { dataset } = document.documentElement;
-      dataset.changes = String(Number(dataset.changes) + changes.length);
-    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-  });
-  const frames = () => page.evaluate(() => Number(document.documentElement.dataset.frames));
-  const framesBefore = await frames();
-  expect(framesBefore, "the frames are counted").not.toBeNaN();
-
-  const before = await read();
-  await page.waitForTimeout(1000);
-  const after = await read();
-  await cdp.detach();
-  const busy = (after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp);
-  expect(busy, "share of the time the page was busy").toBeLessThan(0.1);
-  expect(await frames(), "frames").toBe(framesBefore);
-  await expect(page.locator("html"), "changes to the page").toHaveAttribute("data-changes", "0");
-}
-
 // The typing test once rendered itself again and again, and took a whole processor core.
 // The dino game once drew the same picture on every frame.
 test.describe("while nobody plays", { tag: "@timing" }, () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      const request = window.requestAnimationFrame;
-      let frames = 0;
-      const show = () => (document.documentElement.dataset.frames = String(frames));
-      document.addEventListener("DOMContentLoaded", show);
-      window.requestAnimationFrame = (callback) => {
-        frames++;
-        show();
-        return request(callback);
-      };
-    });
-  });
+  test.beforeEach(({ page }) => countFrames(page));
 
   for (const { id, demo } of demos) {
     test(`the ${id} demo does nothing before the start`, async ({ page }) => {
@@ -162,7 +121,7 @@ test("typing the shown text correctly changes the stats", { tag: "@timing" }, as
   const wpm = page.getByText(/^WPM:/);
   const accuracy = page.getByText(/^Accuracy:/);
   await expect(wpm).toHaveText("WPM: 0");
-  await expect(accuracy).toHaveText("Accuracy: 0%");
+  await expect(accuracy).toHaveText("Accuracy: 100%");
 
   // Each letter is its own element.
   const letters = await page.locator(".cursor-text > span").allTextContents();
@@ -170,8 +129,8 @@ test("typing the shown text correctly changes the stats", { tag: "@timing" }, as
   expect(start).toMatch(/^[a-z]+ [a-z ]+$/);
   await page.keyboard.type(start);
 
-  await expect(accuracy).toHaveText(/ [1-9]\d*%$/);
   await expect(wpm).toHaveText(/ [1-9]\d*$/);
+  await expect(accuracy).toHaveText("Accuracy: 100%");
 });
 
 /** The words of the typing text whose letters are not all on one line. */
@@ -214,8 +173,7 @@ for (const width of [360, 402, 960]) {
       });
       expect(clientWidth).toBe(width);
       expect(scrollWidth).toBe(width);
-      // Wider screens keep the original look, which breaks words.
-      if (width < 960) expect(await brokenWords(page)).toEqual([]);
+      expect(await brokenWords(page)).toEqual([]);
     }
   });
 }
@@ -235,7 +193,7 @@ test("the typing demo stays where the visitor scrolled it on a small phone", asy
 
   const text = (await letters.allTextContents()).join("");
   await page.keyboard.type(text.slice(0, 10));
-  await expect(page.getByText(/^Accuracy:/)).toHaveText(/ [1-9]\d*%$/);
+  await expect(letters.nth(9)).toHaveClass(/text-green/);
   expect(await scrollY()).toBe(0);
   await expect(letters.first()).toBeInViewport({ ratio: 1 });
 
@@ -270,14 +228,10 @@ test.describe("build:demos", () => {
     expect(status).toBe(0);
     expect(built("typing/assets/index.css")).toBe(
       "#root{width:100%;max-width:1280px;margin:0 auto}" +
-        ".left-\\[-9999px\\]{left:-9999px}" +
-        "@media(width<960px){.left-\\[-9999px\\]{position:fixed;top:50%}}" +
         ".justify-between{justify-content:space-between}" +
-        "@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}" +
-        ".whitespace-pre-wrap{white-space:pre-wrap}" +
-        "@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
+        "@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
     );
-    expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
+    expect(built("typing/assets/index.js")).toBe(js);
     expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n${hiddenTitle}`);
     expect(built("dino/index.html")).toContain('<meta name="robots" content="noindex">');
   });
@@ -319,24 +273,9 @@ test.describe("build:demos", () => {
       error: 'typing: expected 1 of "missing icon" in index.html, but found 2',
     },
     {
-      name: "the spaces are not found",
-      options: { typing: { js: js.replace("\u00a0", " ") } },
-      error: 'typing: expected 1 of "non-breaking space" in assets/*.js, but found 0',
-    },
-    {
-      name: "the typing text rule is not found",
-      options: { typing: { css: css.replace("pre-wrap}", "pre-line}") } },
-      error: 'typing: expected 1 of "typing text rule" in assets/*.css, but found 0',
-    },
-    {
       name: "the header row rule is found twice",
       options: { typing: { css: css + ".justify-between{justify-content:space-between}" } },
       error: 'typing: expected 1 of "header row rule" in assets/*.css, but found 2',
-    },
-    {
-      name: "the hidden input rule is not found",
-      options: { typing: { css: css.replace("left:-9999px", "left:0") } },
-      error: 'typing: expected 1 of "hidden input rule" in assets/*.css, but found 0',
     },
   ];
   for (const { name, options, error } of failures) {

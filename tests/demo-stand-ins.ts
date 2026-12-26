@@ -25,10 +25,8 @@ export const standIns = {
   },
   typing: {
     css:
-      "#root{width:1280px;margin:0 auto}" +
-      ".left-\\[-9999px\\]{left:-9999px}" +
-      ".justify-between{justify-content:space-between}.whitespace-pre-wrap{white-space:pre-wrap}",
-    js: 'const show=l=>l===" "?"\u00a0":l;',
+      "#root{width:1280px;margin:0 auto}.justify-between{justify-content:space-between}",
+    js: "const demo=1;",
     html: `<link
   rel="icon"
   href="/vite.svg"

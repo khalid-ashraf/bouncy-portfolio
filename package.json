@@ -14,7 +14,7 @@
     "build:demos": "node scripts/build-demos.mjs",
     "test": "playwright test",
     "test:all": "playwright test --grep-invert @timing --fully-parallel --workers=4 && playwright test --grep @timing",
-    "verify": "astro check && astro build && pnpm test:all"
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.2",

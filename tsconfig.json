@@ -4,5 +4,5 @@
     "types": ["node"]
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "public/demos"]
+  "exclude": ["dist", "public/demos", "test-results"]
 }

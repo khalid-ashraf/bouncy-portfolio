@@ -1,9 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { globSync, readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { dev } from "astro";
 import { work } from "../src/content/site";
+import { buildStandIns, standIns } from "./demo-stand-ins";
 import { outsideRequests } from "./helpers";
 
 const demos = work.projects.flatMap(({ id, demo }) => (demo ? [{ id, demo }] : []));
@@ -179,68 +178,13 @@ test("the notices cover the libraries inside the demos", () => {
   }
 });
 
-// The real repos are not in CI, so these run a copy of the script next to stand-ins for them.
+// The real repos are not in CI, so these build stand-ins for them.
 test.describe("build:demos", () => {
-  const css =
-    "#root{width:1280px;margin:0 auto}" +
-    ".left-\\[-9999px\\]{left:-9999px}" +
-    ".justify-between{justify-content:space-between}.whitespace-pre-wrap{white-space:pre-wrap}";
-  const js = 'const show=l=>l===" "?"\u00a0":l;';
-  const html = `<link
-  rel="icon"
-  href="/vite.svg"
-/>
-<link
-  rel="preconnect"
-  href="https://fonts.googleapis.com"
-/>
-<link
-  rel="preconnect"
-  href="https://fonts.gstatic.com"
-  crossorigin
-/>
-<link
-  href="https://fonts.googleapis.com/css2?family=Sora&display=swap"
-  rel="stylesheet"
-/>
-<title>demo</title>
-`;
+  const { css, js, html } = standIns.typing;
   const hiddenTitle = '<meta name="robots" content="noindex">\n<title>demo</title>\n';
-  // Stands in for Vite: writes the "built" files to the folder given as --outDir.
-  const fakeVite = `
-    const { mkdirSync, writeFileSync } = require("node:fs");
-    const { css, js, html } = require("../built.json");
-    const outDir = process.argv[process.argv.indexOf("--outDir") + 1];
-    mkdirSync(outDir + "/assets", { recursive: true });
-    writeFileSync(outDir + "/assets/index.css", css);
-    writeFileSync(outDir + "/assets/index.js", js);
-    writeFileSync(outDir + "/index.html", html);
-  `;
 
-  /** Runs the script. The typing test builds to the given `css`, `js` or `html`, if any. */
-  function run(dir: string, { typing = {}, remove = "" }: { typing?: object; remove?: string } = {}) {
-    const write = (path: string, text: string) => {
-      mkdirSync(dirname(join(dir, path)), { recursive: true });
-      writeFileSync(join(dir, path), text);
-    };
-    for (const repo of ["react/dino-game", "prac/typing-test"]) {
-      const vite = `${repo}/node_modules/vite`;
-      write(`${vite}/package.json`, '{ "type": "commonjs" }');
-      write(`${vite}/built.json`, JSON.stringify({ css, js, html, ...(repo.endsWith("typing-test") && typing) }));
-      write(`${vite}/bin/vite.js`, fakeVite);
-    }
-    if (remove) rmSync(join(dir, remove), { recursive: true });
-    mkdirSync(join(dir, "site"), { recursive: true });
-    cpSync("scripts/build-demos.mjs", join(dir, "site/scripts/build-demos.mjs"));
-    const { status, stderr } = spawnSync(process.execPath, [join(dir, "site/scripts/build-demos.mjs")], {
-      encoding: "utf8",
-    });
-    const built = (path: string) => readFileSync(join(dir, "site/public/demos", path), "utf8");
-    return { status, stderr, built };
-  }
-
-  test("hides both demos and patches only the typing test", ({}, testInfo) => {
-    const { status, stderr, built } = run(testInfo.outputDir);
+  test("hides both demos and patches the typing test", ({}, testInfo) => {
+    const { status, stderr, built } = buildStandIns(testInfo.outputDir);
     expect(stderr).toBe("");
     expect(status).toBe(0);
     expect(built("typing/assets/index.css")).toBe(
@@ -254,9 +198,7 @@ test.describe("build:demos", () => {
     );
     expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
     expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n${hiddenTitle}`);
-    expect(built("dino/assets/index.css")).toBe(css);
-    expect(built("dino/assets/index.js")).toBe(js);
-    expect(built("dino/index.html")).toBe(html.replace("<title>demo</title>\n", hiddenTitle));
+    expect(built("dino/index.html")).toContain('<meta name="robots" content="noindex">');
   });
 
   const failures = [
@@ -309,7 +251,7 @@ test.describe("build:demos", () => {
   ];
   for (const { name, options, error } of failures) {
     test(`stops with a clear error when ${name}`, ({}, testInfo) => {
-      const { status, stderr } = run(testInfo.outputDir, options);
+      const { status, stderr } = buildStandIns(testInfo.outputDir, options);
       expect(status).toBe(1);
       expect(stderr).toContain(`ERROR: ${error}`);
     });

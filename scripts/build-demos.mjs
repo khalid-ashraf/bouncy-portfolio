@@ -4,8 +4,10 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { siteRgb, siteValue, writeTheme } from "./demo-theme.mjs";
 
 const root = resolve(import.meta.dirname, "..");
+const demosDir = join(root, "public/demos");
 
 // Patches change the built files only. Each one must match exactly `count` times. "$&" keeps the match.
 
@@ -16,6 +18,199 @@ const sharedPatches = [
     files: "index.html",
     find: /(\s*)<title>/g,
     replace: '$1<meta name="robots" content="noindex">$&',
+    count: 1,
+  },
+];
+
+// Comes before the demo's own styles, so those win.
+const themeLink = {
+  what: "place for the theme",
+  files: "index.html",
+  find: /(\s*)<title>/g,
+  replace: '$1<link rel="stylesheet" href="../theme/theme.css">$&',
+  count: 1,
+};
+
+/** The game fades between a day and a night colour. With both the same, it is always dark. */
+const dayAndNight = (rgb) => `[[${rgb}],[${rgb}]]`;
+
+const dinoPatches = [
+  themeLink,
+  {
+    what: "light and dark colours",
+    files: "assets/*.css",
+    find: /:root(?:\[data-theme=dark\])?\{[^}]*\}/g,
+    replace: "",
+    count: 2,
+  },
+  {
+    what: "hint colour",
+    files: "assets/*.css",
+    find: /(\.page p\{)opacity:\.7/g,
+    replace: "$1color:var(--fg-muted)",
+    count: 1,
+  },
+  {
+    // Taps count anywhere on the page. They must not select the hint, zoom or reload the page,
+    // but pinching still zooms.
+    what: "page rule",
+    files: "assets/*.css",
+    find: /\.page\{/g,
+    replace: "html{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}$&",
+    count: 1,
+  },
+  {
+    // On a phone, the canvas alone is too small to tap. One is added and one is removed.
+    what: "tap listener",
+    files: "assets/*.js",
+    find: /[\w$.]+(\.(?:add|remove)EventListener\(`pointerdown`,this\.onPointerDown\))/g,
+    replace: "window$1",
+    count: 2,
+  },
+  {
+    what: "hint text",
+    files: "assets/*.js",
+    find: /`Press space to jump · ↓ to duck`/g,
+    replace: "matchMedia(`(pointer:coarse)`).matches?`Tap anywhere to jump`:$&",
+    count: 1,
+  },
+  {
+    // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
+    what: "start of the app",
+    files: "assets/*.js",
+    find: /\(0,[\w$]+\.createRoot\)/g,
+    replace:
+      "await Promise.race([Promise.allSettled([...document.fonts].map(font=>font.load()))," +
+      "new Promise(done=>setTimeout(done,3e3))]);$&",
+    count: 1,
+  },
+  {
+    // Ignores the system's theme and any saved one.
+    what: "first theme",
+    files: "assets/*.js",
+    find: /(\.useState\)\()[\w$]+(?=\);return\(0,[\w$]+\.useLayoutEffect\)\(\(\)=>\{document\.documentElement\.dataset\.theme=)/g,
+    replace: "$1`dark`",
+    count: 1,
+  },
+  {
+    what: "theme button",
+    files: "assets/*.js",
+    find: /\(0,[\w$]+\.jsx\)\([\w$]+,\{theme:[\w$]+,onToggle:.*?\}\}\}\),/g,
+    replace: "",
+    count: 1,
+  },
+  {
+    what: "main colour",
+    files: "assets/*.js",
+    find: /\[\[83,83,83\],\[172,172,172\]\]/g,
+    replace: dayAndNight(siteRgb("--fg")),
+    count: 1,
+  },
+  {
+    what: "background colour",
+    files: "assets/*.js",
+    find: /\[\[247,247,247\],\[8,8,8\]\]/g,
+    replace: dayAndNight(siteRgb("--bg")),
+    count: 1,
+  },
+  {
+    what: "high score colour",
+    files: "assets/*.js",
+    find: /\[\[117,117,117\],\[138,138,138\]\]/g,
+    replace: dayAndNight(siteRgb("--fg-muted")),
+    count: 1,
+  },
+  {
+    // The site has no dark grey for this, so the clouds keep the one they had at night.
+    what: "cloud colour",
+    files: "assets/*.js",
+    find: /\[\[192,192,192\],\[63,63,63\]\]/g,
+    replace: dayAndNight("63,63,63"),
+    count: 1,
+  },
+  {
+    what: "sun colour",
+    files: "assets/*.js",
+    find: /`rgb\(172,172,172\)`/g,
+    replace: `\`${siteValue("--fg-muted")}\``,
+    count: 1,
+  },
+  {
+    what: "dino colour",
+    files: "assets/*.js",
+    find: /this\.drawDino\([\w$]+,/g,
+    replace: `this.drawDino(\`${siteValue("--accent")}\`,`,
+    count: 1,
+  },
+  {
+    what: "score font",
+    files: "assets/*.js",
+    find: /`bold 14px "Courier New", monospace`/g,
+    replace: `\`600 14px ${siteValue("--font-body")}\``,
+    count: 1,
+  },
+  {
+    // A canvas cannot ask a font for digits of equal width, so each digit gets the space of a zero.
+    what: "place for the score digits",
+    files: "assets/*.js",
+    find: /drawHud\(\)\{/g,
+    replace:
+      "drawScore(text,right){let{ctx}=this,widthOf=char=>ctx.measureText(char).width;" +
+      "for(let char of[...text].reverse()){let width=widthOf(char),space=/\\d/.test(char)?widthOf(`0`):width;" +
+      "ctx.fillText(char,right-(space-width)/2,22),right-=space}}$&",
+    count: 1,
+  },
+  {
+    what: "score text",
+    files: "assets/*.js",
+    find: /[\w$]+\.fillText\(([\w$]+|`HI \$\{[^}]*\}`),([\w$]+),22\)/g,
+    replace: "this.drawScore($1,$2)",
+    count: 2,
+  },
+  {
+    what: "score width",
+    files: "assets/*.js",
+    find: /\.measureText\(([\w$]+)\)\.width\+14/g,
+    replace: ".measureText($1.replace(/\\d/g,`0`)).width+14",
+    count: 1,
+  },
+  {
+    // The moon and the sun are often right behind "GAME OVER", which made it hard to read.
+    what: "sky drawing",
+    files: "assets/*.js",
+    find: /this\.drawSky\(/g,
+    replace: "this.state===`crashed`||$&",
+    count: 1,
+  },
+  {
+    // Clouds behind the words made them hard to read too.
+    what: "cloud drawing",
+    files: "assets/*.js",
+    find: /for\(let [\w$]+ of this\.clouds\)(?=[\w$]+\([\w$]+,)/g,
+    replace: "if(this.state!==`crashed`)$&",
+    count: 1,
+  },
+  {
+    // Leaves out a flyer behind "GAME OVER", which is 168 wide around 300, with its bottom at 55.
+    // The flyer that ended the game is never there, and the cacti are all lower.
+    what: "obstacle drawing",
+    files: "assets/*.js",
+    find: /(for\(let [\w$]+ of this\.obstacles)\)(?=[\w$]+\.kind===)/g,
+    replace: "$1.filter(({x,y,w})=>this.state!==`crashed`||y>55||x+w<206||x>394))",
+    count: 1,
+  },
+  {
+    what: "game over font",
+    files: "assets/*.js",
+    find: /`bold 18px "Courier New", monospace`/g,
+    replace: `\`600 26px ${siteValue("--font-heading")}\``,
+    count: 1,
+  },
+  {
+    what: "game over text",
+    files: "assets/*.js",
+    find: /([\w$]+)\.fillText\(`G A M E   O V E R`,([\w$]+),55\)/g,
+    replace: "$1.letterSpacing=`-1.17px`,$1.fillText(`GAME OVER`,$2,55),$1.letterSpacing=`0px`",
     count: 1,
   },
 ];
@@ -79,7 +274,7 @@ const typingPatches = [
 ];
 
 const demos = [
-  { name: "dino", repo: "../react/dino-game", patches: [] },
+  { name: "dino", repo: "../react/dino-game", patches: dinoPatches },
   { name: "typing", repo: "../prac/typing-test", patches: typingPatches },
 ].map(({ name, repo, patches }) => {
   const repoDir = resolve(root, repo);
@@ -88,7 +283,7 @@ const demos = [
     patches: [...sharedPatches, ...patches],
     repoDir,
     vite: join(repoDir, "node_modules/vite/bin/vite.js"),
-    outDir: join(root, "public/demos", name),
+    outDir: join(demosDir, name),
   };
 });
 
@@ -121,6 +316,7 @@ function patch({ name, outDir }, { what, files, find, replace, count }) {
 try {
   // Check everything first, so a missing project does not leave the demos half rebuilt.
   demos.forEach(checkRepo);
+  writeTheme(join(demosDir, "theme"));
   for (const demo of demos) {
     build(demo);
     for (const change of demo.patches) patch(demo, change);

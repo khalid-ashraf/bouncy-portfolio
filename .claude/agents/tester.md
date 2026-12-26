@@ -15,7 +15,7 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 
 ## Test
 1. Record `git rev-parse HEAD`. Your result counts only for that commit.
-2. Run `pnpm verify`.
+2. Run `pnpm verify --fresh`. Without `--fresh`, it may only repeat the implementer's result, and your check must be your own.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
 4. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 5. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.

@@ -77,7 +77,7 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-/** Checks for one second that the page draws nothing, changes nothing and leaves the processor alone. */
+/** Checks for one second that the page asks for no frames, changes nothing and leaves the processor alone. */
 async function expectIdle(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");

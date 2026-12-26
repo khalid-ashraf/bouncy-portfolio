@@ -300,10 +300,12 @@ function build({ name, repoDir, vite, outDir }) {
   if (status !== 0) throw new Error(`${name}: the Vite build failed`);
 }
 
-/** Git keeps Windows line endings in a page that Vite made from one, and then shows every line as changed. */
+/** With Windows line endings in a project, Git would show its pages and images as changed. */
 function useUnixLineEndings({ outDir }) {
-  const path = join(outDir, "index.html");
-  writeFileSync(path, readFileSync(path, "utf8").replaceAll("\r", ""));
+  for (const file of globSync("*.{html,svg}", { cwd: outDir })) {
+    const path = join(outDir, file);
+    writeFileSync(path, readFileSync(path, "utf8").replaceAll("\r", ""));
+  }
 }
 
 function patch({ name, outDir }, { what, files, find, replace, count }) {

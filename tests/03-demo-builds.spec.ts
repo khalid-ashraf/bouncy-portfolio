@@ -33,7 +33,8 @@ test("the demos load cleanly in preview", async ({ page, baseURL }) => {
   expect(await problemsAt(page, baseURL!)).toEqual([]);
 });
 
-test("the demos load cleanly in dev", async ({ page }) => {
+// Stopping the dev server takes very long while other tests keep the processor busy.
+test("the demos load cleanly in dev", { tag: "@timing" }, async ({ page }) => {
   const server = await dev({ server: { port: 4330 }, logLevel: "error" });
   try {
     expect(await problemsAt(page, `http://localhost:${server.address.port}`)).toEqual([]);
@@ -56,7 +57,7 @@ test("no page of the built site mentions the demos", () => {
   expect(files.filter((file) => readFileSync(file, "utf8").includes("/demos/"))).toEqual([]);
 });
 
-test("dino stands still until Space is pressed", async ({ page }) => {
+test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("dino"));
   const canvas = page.locator("canvas");
   const draw = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
@@ -76,7 +77,7 @@ test("dino stands still until Space is pressed", async ({ page }) => {
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-test("typing the shown text correctly changes the stats", async ({ page }) => {
+test("typing the shown text correctly changes the stats", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("typing"));
   const wpm = page.getByText(/^WPM:/);
   const accuracy = page.getByText(/^Accuracy:/);

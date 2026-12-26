@@ -203,7 +203,7 @@ test("flyers stay in sight all the way across the screen during play", async ({ 
   for (const flyer of parts) expect(new Set(flyer)).toEqual(new Set([7]));
 });
 
-test("the first frame already has the site's font", async ({ page }) => {
+test("the first frame already has the site's font", { tag: "@timing" }, async ({ page }) => {
   // Much slower than the script.
   await page.route("**/*.woff2", async (route) => {
     await new Promise((done) => setTimeout(done, 500));
@@ -220,7 +220,7 @@ test("the first frame already has the site's font", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-fonts", "loaded,loaded");
 });
 
-test("the game starts without a font that never arrives", async ({ page }) => {
+test("the game starts without a font that never arrives", { tag: "@timing" }, async ({ page }) => {
   await page.route("**/inter-*.woff2", () => {});
   // The page's load event may wait for the font too.
   await page.goto(url, { waitUntil: "commit" });

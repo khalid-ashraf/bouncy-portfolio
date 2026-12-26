@@ -28,7 +28,7 @@ Run every check you normally would, just without the waiting.
 - With a stopped clock, measure "settled" with `runFor`, never in real time: nothing moves while the clock stands still, so it would always look settled.
 - Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
-- Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Run anything that measures timing or motion alone.
+- Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Open each with `browser.newPage()`, so that it has its own context: pages in one context share a clock. Run anything that measures timing or motion alone.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
 - **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
 - When you run a single test, run `pnpm build` first if anything outside `tests/` changed, because the tests use the built site.

@@ -3,7 +3,7 @@
 // dist/ may be from other code. CI always runs everything, and so does "--fresh".
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -65,6 +65,12 @@ function writeRecord(record) {
     mkdirSync(dirname(recordFile), { recursive: true });
     writeFileSync(recordFile, JSON.stringify(record));
   } catch (error) {
+    try {
+      // An old pass must not stay behind. A read-only file can still be deleted.
+      rmSync(recordFile, { force: true });
+    } catch {
+      // The warning below covers this too.
+    }
     console.warn(`\nWARNING: could not save the result, so use "pnpm verify --fresh" next time. ${error.message}`);
   }
 }

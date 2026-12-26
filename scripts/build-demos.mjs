@@ -51,6 +51,30 @@ const dinoPatches = [
     count: 1,
   },
   {
+    // Taps count anywhere on the page. They must not select the hint, zoom or reload the page,
+    // but pinching still zooms.
+    what: "page rule",
+    files: "assets/*.css",
+    find: /\.page\{/g,
+    replace: "html{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}$&",
+    count: 1,
+  },
+  {
+    // On a phone, the canvas alone is too small to tap. One is added and one is removed.
+    what: "tap listener",
+    files: "assets/*.js",
+    find: /[\w$.]+(\.(?:add|remove)EventListener\(`pointerdown`,this\.onPointerDown\))/g,
+    replace: "window$1",
+    count: 2,
+  },
+  {
+    what: "hint text",
+    files: "assets/*.js",
+    find: /`Press space to jump · ↓ to duck`/g,
+    replace: "matchMedia(`(pointer:coarse)`).matches?`Tap anywhere to jump`:$&",
+    count: 1,
+  },
+  {
     // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
     what: "start of the app",
     files: "assets/*.js",

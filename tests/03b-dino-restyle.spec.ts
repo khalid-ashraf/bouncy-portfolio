@@ -276,6 +276,72 @@ test("the game starts, jumps, ducks, ends and restarts, and keeps the high score
   expect(await lastFrame(page)).toMatchObject({ score: "00000", high: score });
 });
 
+for (const { input, hint, ...options } of [
+  { input: "tap", hint: "Tap anywhere to jump", hasTouch: true, isMobile: true },
+  { input: "click", hint: "Press space to jump · ↓ to duck", hasTouch: false, isMobile: false },
+]) {
+  test.describe(`with a ${input}`, () => {
+    test.use({ ...options, viewport: { width: 360, height: 640 } });
+
+    const press = (page: Page, x: number, y: number) =>
+      input === "tap" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+
+    /** How often the dino leaves the ground in the next second. */
+    const jumps = async (page: Page) => {
+      let count = 0;
+      let onGround = true;
+      for (let ms = 0; ms < 1000; ms += 20) {
+        await page.clock.runFor(20);
+        const { bottom } = await dino(page);
+        if (onGround && bottom < 130) count++;
+        onGround = bottom === 130;
+      }
+      expect(onGround, "back on the ground").toBe(true);
+      return count;
+    };
+
+    test("the game starts, jumps and restarts from anywhere on the page", async ({ page }) => {
+      await openDino(page, url);
+      await expect(page.getByRole("main").locator("p")).toHaveText(hint);
+      await expect(page.getByText(hint)).toBeInViewport({ ratio: 1 });
+
+      const places = await page.evaluate(() => {
+        const canvas = document.querySelector("canvas")!.getBoundingClientRect();
+        const text = document.querySelector("p")!.getBoundingClientRect();
+        const middle = innerWidth / 2;
+        return {
+          above: [middle, canvas.top / 2],
+          below: [middle, (text.bottom + innerHeight) / 2],
+          corner: [2, innerHeight - 2],
+          "the game": [middle, canvas.top + canvas.height / 2],
+          "the hint": [middle, text.top + text.height / 2],
+        } as Record<string, [number, number]>;
+      });
+      for (const [name, place] of Object.entries(places)) {
+        // The first one starts the game with a jump, like Space.
+        await press(page, ...place);
+        expect(await jumps(page), name).toBe(1);
+
+        await page.clock.runFor(8000);
+        expect(await isOver(page)).toBe(true);
+        await press(page, ...place);
+        await page.clock.runFor(50);
+        expect(await isOver(page), `restarted from ${name}`).toBe(false);
+        expect(Number((await lastFrame(page)).score)).toBeLessThan(5);
+        expect(await jumps(page), "a restart is not a jump").toBe(0);
+      }
+    });
+  });
+}
+
+test("quick presses do not select the hint, and swipes and double taps do not move the page", async ({ page }) => {
+  await openDino(page, url);
+  await page.getByText("Press space to jump").click({ clickCount: 3 });
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+  // Pinching still zooms, for those who need it.
+  await expect(page.locator("html")).toHaveCSS("touch-action", "pinch-zoom");
+});
+
 for (const width of [360, 402, 960]) {
   test(`the dino game fits a ${width}px screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
@@ -348,7 +414,10 @@ test.describe("build:demos", () => {
     const { status, stderr, built } = buildStandIns(testInfo.outputDir);
     expect(stderr).toBe("");
     expect(status).toBe(0);
-    expect(built("dino/assets/index.css")).toBe("body{margin:0}.page p{color:var(--fg-muted);margin:0}");
+    expect(built("dino/assets/index.css")).toBe(
+      "body{margin:0}html{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}" +
+        ".page{display:flex}.page p{color:var(--fg-muted);margin:0}",
+    );
     expect(built("dino/index.html")).toBe(
       '<meta charset="UTF-8">\n<meta name="robots" content="noindex">\n<link rel="stylesheet" href="../theme/theme.css">\n<title>demo</title>\n',
     );
@@ -364,6 +433,9 @@ test.describe("build:demos", () => {
   const failures = [
     { what: "light and dark colours", needs: ":root{", expected: 2 },
     { what: "hint colour", needs: "opacity:.7" },
+    { what: "page rule", needs: ".page{" },
+    { what: "tap listener", needs: "e.addEventListener(`pointerdown`", expected: 2 },
+    { what: "hint text", needs: "Press space" },
     { what: "start of the app", needs: "createRoot" },
     { what: "first theme", needs: "useState" },
     { what: "theme button", needs: "onToggle" },

@@ -24,6 +24,9 @@ export async function drawnFonts(page: Page, locator: Locator) {
   return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
 }
 
+/** The letters and spaces of the typing test's text. Each one is its own element. */
+export const typingLetters = (page: Page) => page.locator(".cursor-text span:not(:has(span))");
+
 /** Counts the frames the page asks for, for `expectIdle`. Call it before opening the page. */
 export function countFrames(page: Page) {
   return page.addInitScript(() => {

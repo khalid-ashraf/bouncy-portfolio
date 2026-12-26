@@ -1,12 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { work } from "../src/content/site";
-import { countFrames, expectIdle } from "./helpers";
+import { countFrames, expectIdle, typingLetters } from "./helpers";
 
 const url = work.projects.find(({ id }) => id === "typing")!.demo!;
 const wrong = "#";
 
-const lettersOf = (page: Page) => page.locator(".cursor-text > span");
-const shownText = async (page: Page) => (await lettersOf(page).allTextContents()).join("");
+const shownText = async (page: Page) => (await typingLetters(page).allTextContents()).join("");
 const chooseType = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** The numbers above the text. */
@@ -20,7 +19,7 @@ async function stats(page: Page) {
 async function openTyping(page: Page) {
   await page.clock.install();
   await page.goto(url);
-  await lettersOf(page).first().waitFor();
+  await typingLetters(page).first().waitFor();
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
@@ -93,6 +92,26 @@ test.describe("the numbers on screen", () => {
     expect({ stats: await stats(page), page: await page.locator("#root").innerHTML() }).toEqual(before);
   });
 
+  // Dictation and the emoji panel insert text without a key press.
+  for (const held of [false, true]) {
+    test(`text inserted after the end changes nothing, with Shift ${held ? "held" : "pressed"} before it`, async ({
+      page,
+    }) => {
+      const text = await shownText(page);
+      await page.keyboard.type(text.slice(0, 5));
+      await page.clock.runFor(30_000);
+      await page.keyboard.down("Shift");
+      if (!held) await page.keyboard.up("Shift");
+      await page.clock.runFor(30_000);
+      await expect(page.getByText("Test Finished")).toBeVisible();
+      const before = await page.locator("#root").innerHTML();
+
+      await page.keyboard.insertText(text.slice(5, 15));
+      await page.clock.runFor(1_000);
+      expect((await page.locator("#root").innerHTML()) === before, "the page is unchanged").toBe(true);
+    });
+  }
+
   test("a run with less than 80% accuracy is no personal best", async ({ page }) => {
     await page.keyboard.type((await shownText(page)).slice(0, 50) + wrong.repeat(20));
     await page.clock.runFor(60_000);
@@ -105,7 +124,7 @@ test.describe("the numbers on screen", () => {
 test("the main thread rests while nobody types", { tag: "@timing" }, async ({ page }) => {
   await countFrames(page);
   await page.goto(url);
-  await lettersOf(page).first().waitFor();
+  await typingLetters(page).first().waitFor();
   await page.waitForLoadState("networkidle");
   await expectIdle(page, 5);
 });
@@ -166,11 +185,11 @@ for (const { width, height } of [
         expect(await page.evaluate(() => window.scrollY), "Reset is further down").toBeGreaterThan(0);
         await restart();
         await expect.poll(() => shownText(page)).not.toBe(before);
-        await expect(lettersOf(page).first(), `${name}, by ${by}`).toBeInViewport({ ratio: 1 });
+        await expect(typingLetters(page).first(), `${name}, by ${by}`).toBeInViewport({ ratio: 1 });
 
         await page.keyboard.type((await shownText(page))[0]);
-        await expect(lettersOf(page).first()).toHaveClass(/text-green/);
-        await expect(lettersOf(page).first()).toBeInViewport({ ratio: 1 });
+        await expect(typingLetters(page).first()).toHaveClass(/text-green/);
+        await expect(typingLetters(page).first()).toBeInViewport({ ratio: 1 });
       }
     }
   });

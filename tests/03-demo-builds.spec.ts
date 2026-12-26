@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { dev } from "astro";
 import { work } from "../src/content/site";
 import { buildStandIns, standIns } from "./demo-stand-ins";
-import { countFrames, expectIdle, outsideRequests } from "./helpers";
+import { countFrames, expectIdle, outsideRequests, typingLetters } from "./helpers";
 
 const demos = work.projects.flatMap(({ id, demo }) => (demo ? [{ id, demo }] : []));
 const demoUrl = (id: string) => demos.find((demo) => demo.id === id)!.demo;
@@ -109,7 +109,7 @@ test.describe("while nobody plays", { tag: "@timing" }, () => {
 
   test("the typing demo does nothing after the end", async ({ page }) => {
     await page.goto(demoUrl("typing"));
-    const text = (await page.locator(".cursor-text > span").allTextContents()).join("");
+    const text = (await typingLetters(page).allTextContents()).join("");
     await page.locator("textarea").fill(text);
     await expect(page.getByText("Test Finished")).toBeVisible();
     await expectIdle(page);
@@ -124,7 +124,7 @@ test("typing the shown text correctly changes the stats", { tag: "@timing" }, as
   await expect(accuracy).toHaveText("Accuracy: 100%");
 
   // Each letter is its own element.
-  const letters = await page.locator(".cursor-text > span").allTextContents();
+  const letters = await typingLetters(page).allTextContents();
   const start = letters.slice(0, 20).join("");
   expect(start).toMatch(/^[a-z]+ [a-z ]+$/);
   await page.keyboard.type(start);
@@ -135,11 +135,11 @@ test("typing the shown text correctly changes the stats", { tag: "@timing" }, as
 
 /** The words of the typing text whose letters are not all on one line. */
 const brokenWords = (page: Page) =>
-  page.locator(".cursor-text").evaluate((text) => {
+  typingLetters(page).evaluateAll((letters) => {
     const broken: string[] = [];
     let word = "";
     let tops = new Set<number>();
-    for (const letter of [...text.children, null]) {
+    for (const letter of [...letters, null]) {
       if (letter?.textContent?.trim()) {
         word += letter.textContent;
         tops.add(letter.getBoundingClientRect().top);
@@ -178,10 +178,62 @@ for (const width of [360, 402, 960]) {
   });
 }
 
+// A visitor can add any letters to a word, so these tests do not depend on the text that was picked.
+test("the typing demo never ends a row inside a word", async ({ page }) => {
+  await page.goto(demoUrl("typing"));
+  const [first, second] = (await page.locator(".cursor-text").textContent())!.split(" ");
+  const word = `${second}-x/x?x-x`;
+  await page.keyboard.type(`${first} ${word}`);
+  await expect(page.locator(".cursor-text")).toContainText(`${first} ${word} `);
+
+  // Makes the box narrower in small steps, until the word no longer fits after the first one.
+  const seen = await typingLetters(page).evaluateAll(
+    (letters, [start, end]) => {
+      const box = letters[0].closest<HTMLElement>(".cursor-text")!;
+      const row = letters[end - 1].getBoundingClientRect().right - letters[0].getBoundingClientRect().left;
+      const wordTops = () => new Set(letters.slice(start, end).map((letter) => letter.getBoundingClientRect().top));
+      box.style.boxSizing = "content-box";
+      const seen: string[] = [];
+      for (let width = Math.ceil(row) + 2; seen.at(-1) !== "next row" && width > 0; width -= 2) {
+        box.style.width = `${width}px`;
+        const tops = wordTops();
+        const isMoved = !tops.has(letters[0].getBoundingClientRect().top);
+        const now = tops.size > 1 ? "broken" : isMoved ? "next row" : "same row";
+        if (now !== seen.at(-1)) seen.push(now);
+      }
+      return seen;
+    },
+    [first.length + 1, first.length + 1 + word.length],
+  );
+  expect(seen).toEqual(["same row", "next row"]);
+});
+
+for (const width of [360, 402, 960]) {
+  test(`a word longer than a row stays inside a ${width}px screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 874 });
+    await page.goto(demoUrl("typing"));
+    const letters = typingLetters(page);
+    const [first, second] = (await page.locator(".cursor-text").textContent())!.split(" ");
+    const long = [first + "x".repeat(100), second + "-x".repeat(50)].join(" ");
+    await page.keyboard.type(long);
+    await expect(page.locator(".cursor-text")).toContainText(`${long} `);
+    const topOf = async (i: number) => (await letters.nth(i).boundingBox())!.y;
+    expect(await topOf(first.length + 99), "the word takes several rows").toBeGreaterThan(await topOf(0));
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const outside = await letters.evaluateAll((all) => {
+      const box = all[0].closest(".cursor-text")!.getBoundingClientRect();
+      const isOutside = ({ left, right }: DOMRect) => left < box.left || right > box.right;
+      return all.filter((el) => el.textContent!.trim() && isOutside(el.getBoundingClientRect())).length;
+    });
+    expect(outside, "letters outside the box").toBe(0);
+  });
+}
+
 test("the typing demo stays where the visitor scrolled it on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(demoUrl("typing"));
-  const letters = page.locator(".cursor-text > span");
+  const letters = typingLetters(page);
   const scrollY = () => page.evaluate(() => window.scrollY);
 
   await page.getByRole("button", { name: "Hard", exact: true }).click();

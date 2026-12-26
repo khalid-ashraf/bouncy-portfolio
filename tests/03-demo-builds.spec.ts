@@ -33,7 +33,8 @@ test("the demos load cleanly in preview", async ({ page, baseURL }) => {
   expect(await problemsAt(page, baseURL!)).toEqual([]);
 });
 
-test("the demos load cleanly in dev", async ({ page }) => {
+// Stopping the dev server takes very long while other tests keep the processor busy.
+test("the demos load cleanly in dev", { tag: "@timing" }, async ({ page }) => {
   const server = await dev({ server: { port: 4330 }, logLevel: "error" });
   try {
     expect(await problemsAt(page, `http://localhost:${server.address.port}`)).toEqual([]);

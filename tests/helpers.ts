@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** A live list of the page's requests that leave the site at `origin`. */
 export function outsideRequests(page: Page, origin: string) {
@@ -22,4 +22,50 @@ export async function drawnFonts(page: Page, locator: Locator) {
   await locator.evaluate((el) => el.removeAttribute("data-font-probe"));
   await cdp.detach();
   return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
+}
+
+/** The letters and spaces of the typing test's text. Each one is its own element. */
+export const typingLetters = (page: Page) => page.locator(".cursor-text span:not(:has(span))");
+
+/** Counts the frames the page asks for, for `expectIdle`. Call it before opening the page. */
+export function countFrames(page: Page) {
+  return page.addInitScript(() => {
+    const request = window.requestAnimationFrame;
+    let frames = 0;
+    const show = () => (document.documentElement.dataset.frames = String(frames));
+    document.addEventListener("DOMContentLoaded", show);
+    window.requestAnimationFrame = (callback) => {
+      frames++;
+      show();
+      return request(callback);
+    };
+  });
+}
+
+/** Checks that the page asks for no frames, changes nothing and leaves the processor alone. */
+export async function expectIdle(page: Page, seconds = 1) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const busySeconds = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    return metrics.find(({ name }) => name === "TaskDuration")!.value;
+  };
+  await page.evaluate(() => {
+    document.documentElement.dataset.changes = "0";
+    new MutationObserver((changes) => {
+      const { dataset } = document.documentElement;
+      dataset.changes = String(Number(dataset.changes) + changes.length);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  const frames = () => page.evaluate(() => Number(document.documentElement.dataset.frames));
+  const framesBefore = await frames();
+  expect(framesBefore, "the frames are counted").not.toBeNaN();
+
+  const before = await busySeconds();
+  await page.waitForTimeout(seconds * 1000);
+  const busy = (await busySeconds()) - before;
+  await cdp.detach();
+  expect(busy, "seconds the page was busy").toBeLessThan(0.1);
+  expect(await frames(), "frames").toBe(framesBefore);
+  await expect(page.locator("html"), "changes to the page").toHaveAttribute("data-changes", "0");
 }

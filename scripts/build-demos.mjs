@@ -239,36 +239,11 @@ const typingPatches = [
     count: 1,
   },
   {
-    // The app shows every space as a non-breaking one, so lines could only break inside words.
-    what: "non-breaking space",
-    files: "assets/*.js",
-    find: /===" "\?"\u00a0"/g,
-    replace: '===" "?" "',
-    count: 1,
-  },
-  {
-    // Undoes the change above on wide screens, to keep the original look there.
-    what: "typing text rule",
-    files: "assets/*.css",
-    find: /\.whitespace-pre-wrap\{white-space:pre-wrap\}/g,
-    replace: "$&@media(width>=960px){.whitespace-pre-wrap{white-space:break-spaces;line-break:anywhere}}",
-    count: 1,
-  },
-  {
     // On narrow screens, the difficulty buttons move under the stats instead of off the edge.
     what: "header row rule",
     files: "assets/*.css",
     find: /\.justify-between\{justify-content:space-between\}/g,
     replace: "$&@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
-    count: 1,
-  },
-  {
-    // The input that takes the typing is hidden below the text. On small screens, the browser
-    // scrolled down to it on every key, away from the buttons and the start of the text.
-    what: "hidden input rule",
-    files: "assets/*.css",
-    find: /\.left-\\\[-9999px\\\]\{left:-9999px\}/g,
-    replace: "$&@media(width<960px){.left-\\[-9999px\\]{position:fixed;top:50%}}",
     count: 1,
   },
 ];

@@ -300,6 +300,12 @@ function build({ name, repoDir, vite, outDir }) {
   if (status !== 0) throw new Error(`${name}: the Vite build failed`);
 }
 
+/** Git keeps Windows line endings in a page that Vite made from one, and then shows every line as changed. */
+function useUnixLineEndings({ outDir }) {
+  const path = join(outDir, "index.html");
+  writeFileSync(path, readFileSync(path, "utf8").replaceAll("\r", ""));
+}
+
 function patch({ name, outDir }, { what, files, find, replace, count }) {
   let found = 0;
   for (const file of globSync(files, { cwd: outDir })) {
@@ -319,6 +325,7 @@ try {
   writeTheme(join(demosDir, "theme"));
   for (const demo of demos) {
     build(demo);
+    useUnixLineEndings(demo);
     for (const change of demo.patches) patch(demo, change);
   }
   console.log("\nBuilt all demos into public/demos/. Commit any changes.");

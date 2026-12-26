@@ -77,41 +77,85 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-/** How much of one second the page keeps the processor busy, from 0 to 1. */
-async function busyShare(page: Page) {
+/** Checks for one second that the page draws nothing, changes nothing and leaves the processor alone. */
+async function expectIdle(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const read = async () => {
     const { metrics } = await cdp.send("Performance.getMetrics");
     return Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
   };
+  await page.evaluate(() => {
+    document.documentElement.dataset.changes = "0";
+    new MutationObserver((changes) => {
+      const { dataset } = document.documentElement;
+      dataset.changes = String(Number(dataset.changes) + changes.length);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  const frames = () => page.evaluate(() => Number(document.documentElement.dataset.frames));
+  const framesBefore = await frames();
+  expect(framesBefore, "the frames are counted").not.toBeNaN();
+
   const before = await read();
   await page.waitForTimeout(1000);
   const after = await read();
   await cdp.detach();
-  return (after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp);
+  const busy = (after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp);
+  expect(busy, "share of the time the page was busy").toBeLessThan(0.1);
+  expect(await frames(), "frames").toBe(framesBefore);
+  await expect(page.locator("html"), "changes to the page").toHaveAttribute("data-changes", "0");
 }
 
 // The typing test once rendered itself again and again, and took a whole processor core.
-for (const { id, demo } of demos) {
-  test(`the ${id} demo does nothing while nobody plays`, { tag: "@timing" }, async ({ page }) => {
+// The dino game once drew the same picture on every frame.
+test.describe("while nobody plays", { tag: "@timing" }, () => {
+  test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       const request = window.requestAnimationFrame;
+      let frames = 0;
+      const show = () => (document.documentElement.dataset.frames = String(frames));
+      document.addEventListener("DOMContentLoaded", show);
       window.requestAnimationFrame = (callback) => {
-        document.documentElement.dataset.frames = String(Number(document.documentElement.dataset.frames ?? 0) + 1);
+        frames++;
+        show();
         return request(callback);
       };
     });
-    await page.goto(demo);
-    await expect(page.locator("#root > *").first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    const frames = () => page.evaluate(() => document.documentElement.dataset.frames);
-    const before = await frames();
-    expect(await busyShare(page)).toBeLessThan(0.3);
-    expect(await frames(), "no new frames").toBe(before);
   });
-}
+
+  for (const { id, demo } of demos) {
+    test(`the ${id} demo does nothing before the start`, async ({ page }) => {
+      await page.goto(demo);
+      await expect(page.locator("#root > *").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectIdle(page);
+    });
+  }
+
+  test("the dino demo does nothing after GAME OVER", async ({ page }) => {
+    await page.addInitScript(() => {
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (...args) {
+        if (args[0] === "GAME OVER") document.documentElement.dataset.over = "";
+        fillText.apply(this, args);
+      };
+    });
+    await page.goto(demoUrl("dino"));
+    await page.locator("canvas").waitFor();
+    await page.keyboard.press("Space");
+    // Nobody jumps, so the first obstacle ends the game.
+    await expect(page.locator("html")).toHaveAttribute("data-over", "", { timeout: 15_000 });
+    await expectIdle(page);
+  });
+
+  test("the typing demo does nothing after the end", async ({ page }) => {
+    await page.goto(demoUrl("typing"));
+    const text = (await page.locator(".cursor-text > span").allTextContents()).join("");
+    await page.locator("textarea").fill(text);
+    await expect(page.getByText("Test Finished")).toBeVisible();
+    await expectIdle(page);
+  });
+});
 
 test("typing the shown text correctly changes the stats", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("typing"));
@@ -236,6 +280,15 @@ test.describe("build:demos", () => {
     expect(built("typing/assets/index.js")).toBe('const show=l=>l===" "?" ":l;');
     expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n${hiddenTitle}`);
     expect(built("dino/index.html")).toContain('<meta name="robots" content="noindex">');
+  });
+
+  test("writes the pages with the same line endings on every computer", ({}, testInfo) => {
+    const unix = buildStandIns(testInfo.outputPath("unix"));
+    const windows = buildStandIns(testInfo.outputPath("windows"), {
+      dino: { html: standIns.dino.html.replaceAll("\n", "\r\n") },
+      typing: { html: html.replaceAll("\n", "\r\n") },
+    });
+    for (const file of ["dino/index.html", "typing/index.html"]) expect(windows.built(file)).toBe(unix.built(file));
   });
 
   const failures = [

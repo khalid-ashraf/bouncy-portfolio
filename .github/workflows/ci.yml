@@ -20,26 +20,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit and the one before it, to see what changed.
+          # The merge of the pull request and what it is merged into, to see what changed.
           fetch-depth: 2
       # The job itself always runs, because main only accepts pull requests on which it passed.
-      # Its steps are skipped if every change is in a file that no check, build or test reads.
+      # Its steps are skipped if no changed file can affect a check, the build or a test. That is only
+      # safe on a pull request into main, where everything else has been checked already.
       - name: Find out whether the site can be affected
         id: changes
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.base_ref }}
         run: |
-          # On a pull request, the checked-out commit merges it into main, so its first parent is main.
-          base="HEAD^1"
-          if [ "$EVENT" = push ]; then
-            base="$BEFORE"
-            git fetch --quiet --depth=1 origin "$BEFORE" || echo "The earlier commit is gone, so everything runs."
-          fi
           site=true
-          if files=$(git diff --name-only --no-renames "$base" HEAD) && [ -n "$files" ]; then
+          # The checked-out commit merges the pull request into main, so its first parent is main.
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] &&
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$files" ]; then
             echo "$files"
-            if ! grep -qvE '^(\.claude/|\.github/[^/]+\.md$|README\.md$)' <<< "$files"; then site=false; fi
+            # grep gives 1 if there is no other file, and 2 if it failed.
+            others=0
+            grep -qvE '^(\.claude/|\.github/[^/]+\.md$|README\.md$)' <<< "$files" || others=$?
+            if [ "$others" = 1 ]; then site=false; fi
           fi
           echo "Run the checks: $site"
           echo "site=$site" >> "$GITHUB_OUTPUT"

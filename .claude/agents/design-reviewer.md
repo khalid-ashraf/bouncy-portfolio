@@ -20,6 +20,9 @@ In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", th
 4. **Open every image.** Say what you see before you judge it.
 5. Compare sizes, angles, colours, spacing and copy with the plan. Measure them in the browser instead of guessing.
 6. Look for clipped or overlapping text, single words left alone on a line, weak contrast, uneven spacing, cut-off corners, and anything that looks accidental instead of deliberately crooked.
+7. If something moves, take a series of screenshots during each kind of movement, with reduced motion off, and look for anything that dips, jumps or overshoots. Leave measuring speed and idle cost to the tester, who runs alone.
+
+A code reviewer works at the same time as you, in its own copy. Only you build and serve in the project folder. The full test comes after your review, and it is slow, so report everything you can find now.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then take new screenshots only of the states and widths that `git diff <checked commit>..HEAD` can change, and confirm that each finding about the look is fixed. If the change reaches further, say that a full review is needed.
@@ -30,11 +33,11 @@ Run every check you normally would, just without the waiting.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
 - Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.
 - With a stopped clock, measure "settled" with `runFor`, never in real time: nothing moves while the clock stands still, so it would always look settled.
-- Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
+- Look at anything that moves on the real clock at least once, at every width the task or "Checking by eye" gives for it.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Open each with `browser.newPage()`, so that it has its own context: pages in one context share a clock. Run anything that measures timing or motion alone.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
-- **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
+- **Run your build alone.** It replaces `dist/`. Until it finishes, use no browser and no server.
 
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop your server.

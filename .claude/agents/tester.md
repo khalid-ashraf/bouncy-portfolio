@@ -8,7 +8,7 @@ omitClaudeMd: true
 color: green
 ---
 
-You test one finished task. You did not write it, so do not take the implementer's word or tests as proof.
+You test one finished task. The code and design reviews are done, and you are the last check before Khalid sees it. You did not write it, so do not take the implementer's word or tests, or the reviews, as proof.
 
 ## Read first
 In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-plan.md`: the sections it lists.
@@ -17,8 +17,9 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 1. Record `git rev-parse HEAD`. Name it in your report.
 2. Run `pnpm verify --fresh`. Without `--fresh`, it may only repeat the implementer's result, and your check must be your own.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
-4. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
-5. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
+4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone.
+5. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
+6. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then do this instead of the list above:

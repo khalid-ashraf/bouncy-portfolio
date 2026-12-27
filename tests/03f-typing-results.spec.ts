@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
   againButton,
+  clickOutside,
   copyButton,
   expectFinished,
   field,
@@ -18,9 +19,12 @@ import {
   wrong,
 } from "./typing";
 
+const lime = "rgb(198, 241, 53)";
+
 const missed = (page: Page) => page.locator(".missed");
 const chart = (page: Page) => page.getByRole("img", { name: /^Raw speed/ });
 const bestStat = (page: Page) => page.locator(".stat").last();
+const lineToCopy = (page: Page) => page.getByRole("textbox", { name: "Copy it by hand:" });
 const summary = (page: Page) => page.getByRole("status").first();
 
 const saveBests = (page: Page, bests: object) =>
@@ -288,6 +292,27 @@ const verdicts: Record<string, string[]> = {
   ],
 };
 
+/** Every line of the judge, with the longest numbers and key name. */
+const longestLines = Object.values(verdicts).flat().map((line) => line.replaceAll("{n}", "188").replace("{key}", "exclamation mark"));
+
+/** Puts the longest content there can be into the results of a run with a mistake, except the verdict. */
+const showLongest = (page: Page) =>
+  page.evaluate(() => {
+    document.querySelectorAll(".stat").forEach((stat, i) => {
+      stat.innerHTML = ["<strong>188</strong> WPM", "<strong>100%</strong> accuracy", "<strong>188</strong> raw WPM", "<strong>188</strong> New best"][i];
+    });
+    document.querySelector(".missed")!.textContent = "Missed most: exclamation mark (12), question mark (12), right bracket (12)";
+    document.querySelector(".chart p")!.textContent = "Raw speed, up to 1888 WPM";
+  });
+
+/** Finishes a run with a mistake, so that every part of the results shows. */
+async function finishWithMistake(page: Page) {
+  await page.keyboard.type(wrong + (await shownText(page)).slice(1, 30));
+  await page.clock.runFor(15_000);
+  await expectFinished(page);
+  await stillness(page);
+}
+
 test.describe("the verdict", () => {
   /** The start of the text, with extra letters after some of its words. They miss no key. */
   const withExtras = (text: string, extras: number) =>
@@ -549,7 +574,10 @@ test.describe("the focus", () => {
     await openTyping(page);
     await finishRun(page);
     await expect(againButton(page)).toBeFocused();
-    await expect(againButton(page)).toHaveCSS("outline", "rgb(198, 241, 53) solid 2px");
+    // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
+    await expect(againButton(page)).toHaveCSS("outline-color", lime);
+    await expect(againButton(page)).toHaveCSS("outline-style", "solid");
+    await expect(againButton(page)).toHaveCSS("outline-width", "2px");
     await expect(page.getByRole("button", { name: "Restart" })).toHaveCount(0);
     await page.clock.runFor(800);
     await page.keyboard.press("Tab");
@@ -566,14 +594,21 @@ test.describe("the focus", () => {
     await expect(againButton(page)).toBeFocused();
   });
 
-  test("goes to Appeal after a click outside, once the time is up", async ({ page }) => {
-    await openTyping(page);
-    await page.keyboard.type((await shownText(page)).slice(0, 5));
-    await passTheEnd(page);
-    await page.keyboard.press("Shift+Tab");
-    await expectFinished(page);
-    await expect(againButton(page)).toBeFocused();
-  });
+  const waysOut: Record<string, (page: Page) => Promise<void>> = {
+    "a click outside": clickOutside,
+    "a click on the heading": (page) => page.locator("h1").click(),
+    "Shift and Tab": (page) => page.keyboard.press("Shift+Tab"),
+  };
+  for (const [name, leave] of Object.entries(waysOut)) {
+    test(`goes to Appeal after ${name}, once the time is up`, async ({ page }) => {
+      await openTyping(page);
+      await page.keyboard.type((await shownText(page)).slice(0, 5));
+      await passTheEnd(page);
+      await leave(page);
+      await expectFinished(page);
+      await expect(againButton(page)).toBeFocused();
+    });
+  }
 
   test("is on Appeal when the visitor comes back from another tab", { tag: "@timing" }, async ({ page }) => {
     await openTyping(page);
@@ -684,7 +719,7 @@ test.describe("Copy result", () => {
   for (const { name, isMissing } of [{ name: "is blocked", isMissing: false }, { name: "is not there", isMissing: true }]) {
     for (const [width, height] of [[960, 536], [640, 536], [402, 874], [360, 640]]) {
       test(`shows the line at ${width}x${height} if the clipboard ${name}`, async ({ page, context }) => {
-        await context.grantPermissions(["clipboard-read"]);
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await page.addInitScript((isMissing) => {
           if (isMissing) Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
           else navigator.clipboard.writeText = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
@@ -702,7 +737,7 @@ test.describe("Copy result", () => {
         };
         const before = await places();
         await copyButton(page).click();
-        const line = page.getByRole("textbox", { name: "Copy it by hand:" });
+        const line = lineToCopy(page);
         await expect(line).toBeFocused();
         await expect(line).toHaveValue(await expectedLine(page, "15s, Office"));
         await expect(line).toBeInViewport({ ratio: 1 });
@@ -720,16 +755,105 @@ test.describe("Copy result", () => {
           expect(await places()).toEqual(before);
         }
 
+        if (!isMissing) {
+          // The line comes back if copying fails again.
+          await copyButton(page).click();
+          await expect(line).toBeFocused();
+        }
+
         // Also within the first 0.8 seconds.
         await page.keyboard.press("Control+c");
-        await page.evaluate(() => Reflect.deleteProperty(navigator, "clipboard"));
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await expectedLine(page, "15s, Office"));
+        // Gives the page the real clipboard of the browser again.
+        await page.evaluate((isMissing) => {
+          if (isMissing) Reflect.deleteProperty(navigator, "clipboard");
+          else Reflect.deleteProperty(navigator.clipboard, "writeText");
+        }, isMissing);
+        const copied = () => page.evaluate(() => navigator.clipboard.readText());
+        expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
 
-        // Trying again gives it back.
+        // Once copying works, the message takes the place of the line.
+        await page.evaluate(() => navigator.clipboard.writeText("something else"));
         await copyButton(page).click();
-        await expect(isMissing ? page.getByText("Copied.").or(line) : line).toBeVisible();
+        await expect(page.getByText("Copied.")).toBeVisible();
+        await expect(line).toHaveCount(0);
+        expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
       });
     }
+  }
+});
+
+test.describe("the line to copy after a run with mistakes", () => {
+  /** Shows each verdict in turn, and tells where everything is. */
+  const placesWith = (page: Page, lines: string[]) =>
+    page.evaluate(
+      (lines) =>
+        lines.map((line) => {
+          document.querySelector(".verdict")!.textContent = line;
+          const places = [...document.querySelectorAll("h1, .options, .chart, .missed, button")].map((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return { x, y, width, height };
+          });
+          return { line, places, scrollY: window.scrollY, height: document.documentElement.scrollHeight };
+        }),
+      lines,
+    );
+
+  /** Opens the results with the longest content there can be, and a clipboard that is blocked. */
+  async function openLongest(page: Page, width: number, height: number) {
+    await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+    await page.setViewportSize({ width, height });
+    await openTyping(page);
+    await page.evaluate(() => document.fonts.ready);
+    await finishWithMistake(page);
+    await showLongest(page);
+    const before = await placesWith(page, longestLines);
+    // The page can only jump when the results are at their highest.
+    const lowest = ({ places }: (typeof before)[number]) => places.at(-1)!.y;
+    const highest = before.reduce((a, b) => (lowest(b) > lowest(a) ? b : a));
+    await placesWith(page, [highest.line]);
+    return before;
+  }
+
+  for (const [width, height] of [[960, 536], [640, 536], [402, 874], [390, 844], [384, 832]]) {
+    test(`moves nothing at ${width}x${height}, and still fits`, async ({ page }) => {
+      const before = await openLongest(page, width, height);
+      await copyButton(page).click();
+      await expect(lineToCopy(page)).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const after = await placesWith(page, longestLines);
+      expect(after).toEqual(before);
+      expect(after.filter((place) => place.height !== height)).toEqual([]);
+    });
+  }
+
+  /** How much of the focus ring is above or below the window. */
+  const cutOff = (place: Locator) =>
+    place.evaluate((el) => {
+      const { outlineWidth, outlineOffset } = getComputedStyle(el);
+      const ring = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      const { top, bottom } = el.getBoundingClientRect();
+      return { above: Math.max(0, ring - top), below: Math.max(0, bottom + ring - innerHeight) };
+    });
+
+  for (const [width, height] of [[360, 640], [375, 667], [390, 664], [412, 780], [700, 450], [874, 402], [360, 400]]) {
+    test(`shows its whole focus ring at ${width}x${height}, and so do the buttons`, async ({ page }) => {
+      await openLongest(page, width, height);
+      await page.clock.runFor(800);
+      await page.keyboard.press("Shift+Tab");
+      for (const button of [againButton(page), copyButton(page)]) {
+        await page.keyboard.press("Tab");
+        await expect(button).toBeFocused();
+        expect(await cutOff(button)).toEqual({ above: 0, below: 0 });
+      }
+      await page.keyboard.press("Enter");
+      await expect(lineToCopy(page)).toBeFocused();
+      expect(await cutOff(lineToCopy(page))).toEqual({ above: 0, below: 0 });
+      for (const button of [copyButton(page), againButton(page)]) {
+        await page.keyboard.press("Shift+Tab");
+        await expect(button).toBeFocused();
+        expect(await cutOff(button)).toEqual({ above: 0, below: 0 });
+      }
+    });
   }
 });
 
@@ -772,12 +896,54 @@ test.describe("for screen readers", () => {
     };
     expect(await serious()).toEqual([]);
     await copyButton(page).click();
-    await expect(page.getByRole("textbox", { name: "Copy it by hand:" })).toBeFocused();
+    await expect(lineToCopy(page)).toBeFocused();
     expect(await serious()).toEqual([]);
   });
 });
 
 test.describe("the chart", () => {
+  for (const [width, height] of [[402, 874], [960, 536]]) {
+    test(`shows the whole line at ${width}px, also with a mistake at almost every letter`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTyping(page);
+      const keys = (await shownText(page)).replace(/\S/g, wrong);
+      let typed = 0;
+      for (const count of [9, 4, 10, 7, 3, 8, 9, 6, 2, 9, 4, 9, 8, 5, 9]) {
+        await typeOver(page, keys.slice(typed, (typed += count)), 1);
+        await page.clock.runFor(1000);
+      }
+      await expectFinished(page);
+      await stillness(page);
+      expect(await page.locator(".plot .cross").count()).toBeGreaterThan(60);
+      const onTop = await page.locator(".line").evaluate((el) => {
+        const line = el as unknown as SVGPathElement;
+        const [length, toScreen] = [line.getTotalLength(), line.getScreenCTM()!];
+        return Array.from({ length: 199 }, (_, i) => {
+          const { x, y } = line.getPointAtLength((length * (i + 1)) / 200).matrixTransform(toScreen);
+          return document.elementFromPoint(x, y)!.getAttribute("class");
+        });
+      });
+      expect(onTop.filter((name) => name !== "line")).toEqual([]);
+    });
+  }
+
+  test("shows all four ends of a cross next to the line", async ({ page }) => {
+    await openTyping(page);
+    const text = await shownText(page);
+    // Not in place of a space, or every letter after it would be a mistake too.
+    const place = text.slice(35).search(/\S/) + 35;
+    await typeOver(page, text.slice(0, place) + wrong + text.slice(place + 1, 75), 15);
+    await page.clock.runFor(1000);
+    await expectFinished(page);
+    await stillness(page);
+    const ends = await page.locator(".plot .cross path").evaluate((path) => {
+      const { x, y, width, height } = path.getBoundingClientRect();
+      const [middleX, middleY] = [x + width / 2, y + height / 2];
+      return [[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([right, down]) => document.elementFromPoint(middleX + right, middleY + down) === path);
+    });
+    expect(ends).toEqual([true, true, true, true]);
+  });
+
   test("has crosses on a line, which stay visible in the contrast themes of Windows", async ({ page }) => {
     await openTyping(page);
     await page.keyboard.type((await shownText(page)).slice(0, 20) + wrong);
@@ -785,7 +951,7 @@ test.describe("the chart", () => {
     await expectFinished(page);
     const line = page.locator(".line");
     const cross = page.locator(".plot .cross path");
-    await expect(line).toHaveCSS("stroke", "rgb(198, 241, 53)");
+    await expect(line).toHaveCSS("stroke", lime);
     await expect(line).toHaveCSS("fill", "none");
     // Its shape, and not only its colour, is different.
     await expect(cross).toHaveAttribute("d", "M-4-4 4 4M-4 4 4-4");
@@ -803,7 +969,7 @@ test.describe("the layout", () => {
   const boxOf = async (place: Locator) => (await place.boundingBox())!;
 
   for (const [width, height] of [
-    ...[[360, 640], [402, 874], [560, 800], [639, 700], [640, 536], [768, 900], [960, 536], [1080, 700], [1440, 900], [2560, 1440]],
+    ...[[360, 640], [390, 844], [402, 874], [560, 800], [639, 700], [640, 536], [768, 900], [960, 536], [1080, 700], [1440, 900], [2560, 1440]],
     // Lower than the page, and a phone on its side.
     ...[[360, 400], [874, 402], [960, 330]],
   ]) {
@@ -814,10 +980,7 @@ test.describe("the layout", () => {
       const fixed = [page.locator("h1"), ...(await page.locator(".choices").all())];
       const before = await Promise.all(fixed.map(boxOf));
       const heightBefore = await page.evaluate(() => document.documentElement.scrollHeight);
-      await page.keyboard.type(wrong + (await shownText(page)).slice(1, 30));
-      await page.clock.runFor(15_000);
-      await expectFinished(page);
-      await stillness(page);
+      await finishWithMistake(page);
       for (const [i, place] of fixed.entries()) {
         const box = await boxOf(place);
         for (const side of ["x", "y", "width", "height"] as const) {
@@ -828,14 +991,9 @@ test.describe("the layout", () => {
       if (width >= 640) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(heightBefore);
 
       // The longest content there can be. Every line of the judge must fit.
-      const lines = Object.values(verdicts).flat().map((line) => line.replaceAll("{n}", "188").replace("{key}", "exclamation mark"));
+      await showLongest(page);
       const problems = await page.evaluate((lines) => {
         const problems: string[] = [];
-        document.querySelectorAll(".stat").forEach((stat, i) => {
-          stat.innerHTML = ["<strong>188</strong> WPM", "<strong>100%</strong> accuracy", "<strong>188</strong> raw WPM", "<strong>188</strong> New best"][i];
-        });
-        document.querySelector(".missed")!.textContent = "Missed most: exclamation mark (12), question mark (12), right bracket (12)";
-        document.querySelector(".chart p")!.textContent = "Raw speed, up to 1888 WPM";
         for (const row of document.querySelectorAll(".chart p")) {
           if (row.scrollWidth > row.clientWidth) problems.push(`cut off: ${row.textContent}`);
         }
@@ -864,11 +1022,11 @@ test.describe("the layout", () => {
           if (scrollWidth !== innerWidth) problems.push(`sideways scrolling: ${line}`);
           const plot = document.querySelector(".plot")!.getBoundingClientRect().height;
           if (plot < 50) problems.push(`the chart is only ${plot}px high: ${line}`);
-          const mustFit = (innerWidth === 960 && innerHeight === 536) || (innerWidth === 402 && innerHeight === 874);
+          const mustFit = ["960x536", "402x874", "390x844"].includes(`${innerWidth}x${innerHeight}`);
           if (mustFit && scrollHeight !== innerHeight) problems.push(`${scrollHeight}px high: ${line}`);
         }
         return problems;
-      }, lines);
+      }, longestLines);
       expect(problems).toEqual([]);
     });
   }

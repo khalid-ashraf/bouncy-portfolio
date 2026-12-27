@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
   againButton,
+  clickOutside,
   expectFinished,
   field,
   fixTexts,
@@ -43,9 +44,6 @@ async function typeStart(page: Page, length: number) {
   await expect(field(page)).toHaveValue(start);
   return start;
 }
-
-/** Clicks on the empty page, outside everything. */
-const clickOutside = (page: Page) => page.mouse.click(3, 3);
 
 async function expectCancelled(page: Page, before: string) {
   await expect(message(page)).toHaveText(cancelNote);

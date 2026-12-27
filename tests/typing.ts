@@ -35,6 +35,9 @@ export async function openTyping(page: Page, url = typingUrl) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
+/** Clicks on the empty page, outside everything. */
+export const clickOutside = (page: Page) => page.mouse.click(3, 3);
+
 /** Moves the clock past the end of a run of 15 seconds, before the timer of the game can notice. */
 export async function passTheEnd(page: Page, game: Page | Frame = page) {
   await page.clock.runFor(14_999);

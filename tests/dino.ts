@@ -6,9 +6,31 @@ interface Frame {
   texts: { text: string; middle: number; left: number; right: number; font: string; colour: string }[];
 }
 
+export interface Obstacle {
+  kind: "cactusSmall" | "cactusLarge" | "ptera";
+  size: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  frame: number;
+  /** These two only matter while the obstacle moves. */
+  frameTimer?: number;
+  speedOffset?: number;
+}
+
 declare global {
   interface Window {
     dinoFrame: Frame;
+    /** The game itself, once it is running, to read its speed or to put things where a test needs them. */
+    dinoGame: {
+      ctx: CanvasRenderingContext2D;
+      score: number;
+      speed: number;
+      trackSpeed: number;
+      obstacles: Obstacle[];
+      draw(): void;
+    };
   }
 }
 
@@ -18,11 +40,16 @@ declare global {
  */
 export async function openDino(page: Page, url: string) {
   await page.clock.install();
+  await page.route("**/demos/dino/**/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace("collides(){", "$&window.dinoGame=this;");
+    await route.fulfill({ response, body });
+  });
   await page.addInitScript(() => {
     let seed = 1;
     Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
-    // Keeps a list of what the last frame drew, in the game's own 600 by 150 units.
+    // Keeps a list of what the last frame drew, in the game's own units, which are 150 high.
     const canvas = CanvasRenderingContext2D.prototype;
     const { setTransform, fillRect, arc, fillText } = canvas;
     canvas.setTransform = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
@@ -55,7 +82,9 @@ export async function openDino(page: Page, url: string) {
   await page.goto(url);
   await page.locator("canvas").waitFor();
   await page.clock.pauseAt(Date.now() + 60_000);
-  await page.clock.runFor(100);
+  // The page gets a frame at every multiple of 16ms. Starting on one makes the frames the same in every run.
+  const now = await page.evaluate(() => performance.now());
+  await page.clock.runFor(112 - (Math.floor(now) % 16));
 }
 
 /** What the last frame drew. The score is not there while it flashes, nor the high score before there is one. */
@@ -67,6 +96,14 @@ export async function lastFrame(page: Page) {
   return { ...frame, letters, high, score };
 }
 
+/** The top and bottom of the dino. The ground is at 130. */
+export async function dino(page: Page) {
+  const rects = (await lastFrame(page)).rects.filter(({ colour }) => colour === "#c6f135");
+  return { top: Math.min(...rects.map(({ y }) => y)), bottom: Math.max(...rects.map(({ y, h }) => y + h)) };
+}
+
+export const isOver = async (page: Page) => (await lastFrame(page)).texts.some(({ text }) => text === "GAME OVER");
+
 /** Starts the game and lets it run into the first obstacle. */
 export async function crash(page: Page) {
   await page.keyboard.press("Space");
@@ -76,6 +113,8 @@ export async function crash(page: Page) {
 /** Jumps over or ducks under every obstacle, until the page is closed. */
 export async function autoplay(page: Page) {
   await page.keyboard.press("Space");
+  // The first frame of the run.
+  await page.clock.runFor(20);
   await page.evaluate(() => {
     const dino = { left: 25, right: 67, ground: 130 };
     const held = { Space: false, ArrowDown: false };
@@ -84,10 +123,9 @@ export async function autoplay(page: Page) {
       held[code] = down;
       window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
     };
-    let frames = 0;
     const play = () => {
       requestAnimationFrame(play);
-      const speed = 6 + 0.001 * ++frames;
+      const speed = window.dinoGame.trackSpeed;
       const { rects } = window.dinoFrame;
       const inAir = !rects.some(({ y, h, colour }) => colour === "#c6f135" && y + h === dino.ground);
       // Leaves out the ground, the stars, and the highest flyers, which pass overhead.

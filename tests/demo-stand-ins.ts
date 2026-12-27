@@ -11,15 +11,13 @@ export const standIns = {
     js:
       "var D=[[83,83,83],[172,172,172]],O=[[247,247,247],[8,8,8]],A=[[117,117,117],[138,138,138]]," +
       "j=[[192,192,192],[63,63,63]],M=`rgb(172,172,172)`;" +
-      "class G{constructor(e){e.addEventListener(`pointerdown`,this.onPointerDown)}" +
-      "destroy(){this.canvas.removeEventListener(`pointerdown`,this.onPointerDown)}" +
-      "draw(){this.drawSky(t,n);for(let t of this.clouds)c(e,t.x);" +
-      "for(let r of this.obstacles)r.kind===`ptera`?p(r):k(r);this.drawDino(t,n),this.drawHud()}" +
+      "class G{draw(){this.drawSky(t,n);for(let t of this.clouds)c(e,t.x);" +
+      "for(let r of this.obstacles)this.state===`crashed`&&this.touchesArrow(r)||(r.kind===`ptera`?p(r):k(r));this.drawDino(t,n),this.drawHud()}" +
       'drawHud(){e.font=`bold 14px "Courier New", monospace`,e.fillText(n,i,22),i-=e.measureText(n).width+14,' +
       "e.fillText(`HI ${t(this.hi)}`,i,22)}" +
-      'drawGameOver(){t.font=`bold 18px "Courier New", monospace`,t.fillText(`G A M E   O V E R`,n,55)}}' +
+      'drawGameOver(){t.font=`bold 18px "Courier New", monospace`,t.fillText(`G A M E   O V E R`,n,y)}}' +
       "function Y(){let[e,t]=(0,l.useState)(J);return(0,l.useLayoutEffect)(()=>{document.documentElement.dataset.theme=e},[e])," +
-      "(0,W.jsxs)(`main`,{children:[(0,W.jsx)(K,{theme:e,onToggle:()=>{t(n);try{save(n)}catch{}}}),(0,W.jsx)(X,{}),(0,W.jsx)(`p`,{children:`Press space to jump · ↓ to duck`})]})}" +
+      "(0,W.jsxs)(`main`,{children:[(0,W.jsx)(K,{theme:e,onToggle:()=>{t(n);try{save(n)}catch{}}}),(0,W.jsx)(X,{}),(0,W.jsx)(`p`,{children:h})]})}" +
       "(0,u.createRoot)(root).render(Y);",
     html: '<meta charset="UTF-8">\n<title>demo</title>\n',
   },

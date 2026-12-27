@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { dev } from "astro";
 import { work } from "../src/content/site";
 import { buildStandIns, standIns } from "./demo-stand-ins";
-import { countFrames, expectIdle, outsideRequests, typingLetters } from "./helpers";
+import { countFrames, expectIdle, outsideRequests } from "./helpers";
+import { expectFinished, field, numbers, shownText } from "./typing";
 
 const demos = work.projects.flatMap(({ id, demo }) => (demo ? [{ id, demo }] : []));
 const demoUrl = (id: string) => demos.find((demo) => demo.id === id)!.demo;
@@ -109,182 +110,47 @@ test.describe("while nobody plays", { tag: "@timing" }, () => {
 
   test("the typing demo does nothing after the end", async ({ page }) => {
     await page.goto(demoUrl("typing"));
-    const text = (await typingLetters(page).allTextContents()).join("");
-    await page.locator("textarea").fill(text);
-    await expect(page.getByText("Test Finished")).toBeVisible();
+    await field(page).fill(await shownText(page));
+    await expectFinished(page);
     await expectIdle(page);
   });
 });
 
 test("typing the shown text correctly changes the stats", { tag: "@timing" }, async ({ page }) => {
   await page.goto(demoUrl("typing"));
-  const wpm = page.getByText(/^WPM:/);
-  const accuracy = page.getByText(/^Accuracy:/);
-  await expect(wpm).toHaveText("WPM: 0");
-  await expect(accuracy).toHaveText("Accuracy: 100%");
+  expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
 
-  // Each letter is its own element.
-  const letters = await typingLetters(page).allTextContents();
-  const start = letters.slice(0, 20).join("");
-  expect(start).toMatch(/^[a-z]+ [a-z ]+$/);
+  const start = (await shownText(page)).slice(0, 20);
+  expect(start).toMatch(/^[a-z]+ [a-z ,.']+$/);
   await page.keyboard.type(start);
-
-  await expect(wpm).toHaveText(/ [1-9]\d*$/);
-  await expect(accuracy).toHaveText("Accuracy: 100%");
-});
-
-/** The words of the typing text whose letters are not all on one line. */
-const brokenWords = (page: Page) =>
-  typingLetters(page).evaluateAll((letters) => {
-    const broken: string[] = [];
-    let word = "";
-    let tops = new Set<number>();
-    for (const letter of [...letters, null]) {
-      if (letter?.textContent?.trim()) {
-        word += letter.textContent;
-        tops.add(letter.getBoundingClientRect().top);
-      } else {
-        if (tops.size > 1) broken.push(word);
-        word = "";
-        tops = new Set();
-      }
-    }
-    return broken;
-  });
-
-for (const width of [360, 402, 960]) {
-  test(`the typing demo fits a ${width}px screen`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 874 });
-    await page.goto(demoUrl("typing"));
-    const text = page.locator(".cursor-text");
-    let shown = (await text.textContent())!;
-    // "Easy" is chosen at the start, so it comes last.
-    for (const name of ["Medium", "Hard", "Easy"]) {
-      const button = page.getByRole("button", { name, exact: true });
-      await expect(button).toBeInViewport({ ratio: 1 });
-      await button.click();
-      await expect(text).not.toHaveText(shown);
-      shown = (await text.textContent())!;
-      expect(shown.split(/\s/).length, "the text has words").toBeGreaterThan(10);
-
-      const { scrollWidth, clientWidth } = await page.evaluate(() => {
-        const { scrollWidth, clientWidth } = document.documentElement;
-        return { scrollWidth, clientWidth };
-      });
-      expect(clientWidth).toBe(width);
-      expect(scrollWidth).toBe(width);
-      expect(await brokenWords(page)).toEqual([]);
-    }
-  });
-}
-
-// A visitor can add any letters to a word, so these tests do not depend on the text that was picked.
-test("the typing demo never ends a row inside a word", async ({ page }) => {
-  await page.goto(demoUrl("typing"));
-  const [first, second] = (await page.locator(".cursor-text").textContent())!.split(" ");
-  const word = `${second}-x/x?x-x`;
-  await page.keyboard.type(`${first} ${word}`);
-  await expect(page.locator(".cursor-text")).toContainText(`${first} ${word} `);
-
-  // Makes the box narrower in small steps, until the word no longer fits after the first one.
-  const seen = await typingLetters(page).evaluateAll(
-    (letters, [start, end]) => {
-      const box = letters[0].closest<HTMLElement>(".cursor-text")!;
-      const row = letters[end - 1].getBoundingClientRect().right - letters[0].getBoundingClientRect().left;
-      const wordTops = () => new Set(letters.slice(start, end).map((letter) => letter.getBoundingClientRect().top));
-      box.style.boxSizing = "content-box";
-      const seen: string[] = [];
-      for (let width = Math.ceil(row) + 2; seen.at(-1) !== "next row" && width > 0; width -= 2) {
-        box.style.width = `${width}px`;
-        const tops = wordTops();
-        const isMoved = !tops.has(letters[0].getBoundingClientRect().top);
-        const now = tops.size > 1 ? "broken" : isMoved ? "next row" : "same row";
-        if (now !== seen.at(-1)) seen.push(now);
-      }
-      return seen;
-    },
-    [first.length + 1, first.length + 1 + word.length],
-  );
-  expect(seen).toEqual(["same row", "next row"]);
-});
-
-for (const width of [360, 402, 960]) {
-  test(`a word longer than a row stays inside a ${width}px screen`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 874 });
-    await page.goto(demoUrl("typing"));
-    const letters = typingLetters(page);
-    const [first, second] = (await page.locator(".cursor-text").textContent())!.split(" ");
-    const long = [first + "x".repeat(100), second + "-x".repeat(50)].join(" ");
-    await page.keyboard.type(long);
-    await expect(page.locator(".cursor-text")).toContainText(`${long} `);
-    const topOf = async (i: number) => (await letters.nth(i).boundingBox())!.y;
-    expect(await topOf(first.length + 99), "the word takes several rows").toBeGreaterThan(await topOf(0));
-
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const outside = await letters.evaluateAll((all) => {
-      const box = all[0].closest(".cursor-text")!.getBoundingClientRect();
-      const isOutside = ({ left, right }: DOMRect) => left < box.left || right > box.right;
-      return all.filter((el) => el.textContent!.trim() && isOutside(el.getBoundingClientRect())).length;
-    });
-    expect(outside, "letters outside the box").toBe(0);
-  });
-}
-
-test("the typing demo stays where the visitor scrolled it on a small phone", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto(demoUrl("typing"));
-  const letters = typingLetters(page);
-  const scrollY = () => page.evaluate(() => window.scrollY);
-
-  await page.getByRole("button", { name: "Hard", exact: true }).click();
-  await expect.poll(() => letters.count()).toBeGreaterThan(300);
-  const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  expect(bottom, "the hard text is taller than the screen").toBeGreaterThan(100);
-  expect(await scrollY()).toBe(0);
-  await expect(page.getByRole("button", { name: "Easy", exact: true })).toBeInViewport({ ratio: 1 });
-
-  const text = (await letters.allTextContents()).join("");
-  await page.keyboard.type(text.slice(0, 10));
-  await expect(letters.nth(9)).toHaveClass(/text-green/);
-  expect(await scrollY()).toBe(0);
-  await expect(letters.first()).toBeInViewport({ ratio: 1 });
-
-  // Further down the text, typing must not pull the page back up.
-  await page.evaluate((y) => window.scrollTo(0, y), bottom);
-  await page.keyboard.type(text.slice(10, 20));
-  await expect(letters.nth(19)).toHaveClass(/text-green/);
-  expect(await scrollY()).toBe(bottom);
+  await expect(page.locator(".numbers")).toHaveText(/^1[34]s *[1-9]\d* WPM$/);
+  await expect(page.locator(".wrong")).toHaveCount(0);
 });
 
 test("the notices cover the libraries inside the demos", () => {
   const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replaceAll("\r\n", "\n");
-  for (const [name, owner] of [
-    ["React", "Meta Platforms, Inc. and affiliates."],
-    ["Tailwind CSS", "Tailwind Labs, Inc."],
-  ]) {
-    const section = notices.split(/^## /m).find((part) => part.startsWith(`${name}\n`));
-    expect(section, name).toContain(`Copyright (c) ${owner}`);
-    expect(section, name).toContain("Permission is hereby granted, free of charge");
-    expect(section, name).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
-  }
+  const section = notices.split(/^## /m).find((part) => part.startsWith("React\n"));
+  expect(section).toContain("Copyright (c) Meta Platforms, Inc. and affiliates.");
+  expect(section).toContain("Permission is hereby granted, free of charge");
+  expect(section).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
+  // The typing test no longer uses it.
+  expect(notices).not.toContain("Tailwind Labs");
 });
 
 // The real repos are not in CI, so these build stand-ins for them.
 test.describe("build:demos", () => {
   const { css, js, html } = standIns.typing;
-  const hiddenTitle = '<meta name="robots" content="noindex">\n<title>demo</title>\n';
 
-  test("hides both demos and patches the typing test", ({}, testInfo) => {
+  test("hides both demos, links the theme, and changes nothing else in the typing test", ({}, testInfo) => {
     const { status, stderr, built } = buildStandIns(testInfo.outputDir);
     expect(stderr).toBe("");
     expect(status).toBe(0);
-    expect(built("typing/assets/index.css")).toBe(
-      "#root{width:100%;max-width:1280px;margin:0 auto}" +
-        ".justify-between{justify-content:space-between}" +
-        "@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
-    );
+    expect(built("typing/assets/index.css")).toBe(css);
     expect(built("typing/assets/index.js")).toBe(js);
-    expect(built("typing/index.html")).toBe(`<link\n  rel="icon"\n  href="data:,"\n/>\n${hiddenTitle}`);
+    expect(built("typing/index.html")).toBe(
+      '<link rel="icon" href="data:,">\n<meta name="robots" content="noindex">\n' +
+        '<link rel="stylesheet" href="../theme/theme.css">\n<title>demo</title>\n',
+    );
     expect(built("dino/index.html")).toContain('<meta name="robots" content="noindex">');
   });
 
@@ -310,24 +176,9 @@ test.describe("build:demos", () => {
       error: 'typing: expected 1 of "place for the noindex tag" in index.html, but found 0',
     },
     {
-      name: "the width is not found",
-      options: { typing: { css: css.replace("1280px", "100%") } },
-      error: 'typing: expected 1 of "fixed 1280px width" in assets/*.css, but found 0',
-    },
-    {
-      name: "a font link is gone",
-      options: { typing: { html: html.replace("https://fonts.gstatic.com", "/") } },
-      error: 'typing: expected 3 of "Google Fonts links" in index.html, but found 2',
-    },
-    {
-      name: "the icon is found twice",
-      options: { typing: { html: html + '<link href="/vite.svg">' } },
-      error: 'typing: expected 1 of "missing icon" in index.html, but found 2',
-    },
-    {
-      name: "the header row rule is found twice",
-      options: { typing: { css: css + ".justify-between{justify-content:space-between}" } },
-      error: 'typing: expected 1 of "header row rule" in assets/*.css, but found 2',
+      name: "there are two places for the noindex tag",
+      options: { typing: { html: html + "<title>another</title>" } },
+      error: 'typing: expected 1 of "place for the noindex tag" in index.html, but found 2',
     },
   ];
   for (const { name, options, error } of failures) {

@@ -38,6 +38,10 @@ Run every check you normally would, just without the waiting.
 - Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Open each with `browser.newPage()`, so that it has its own context: pages in one context share a clock. Run anything that measures timing or motion alone.
+- **Try a long script on a small sample first,** such as one width or 20 cases. Start the full run only when the sample works and you know about how long the rest will take.
+- **Give every script of your own a time limit of about 3 minutes,** and make it print its progress. Go over that only if the task requires a longer run. If a search would take longer, make it smaller and say in the report what it covered.
+- **If a script hangs or runs out of time, find out why** before you run it again. Never just repeat it.
+- **After fixing a script, rerun only the cases that failed.** Rerun the others too only if the mistake could have made them pass wrongly.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
 - **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
 - When you run a single test, run `pnpm build` first if anything outside `tests/` changed, because the tests use the built site.

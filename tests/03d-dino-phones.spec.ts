@@ -488,6 +488,54 @@ test.describe("with a finger", () => {
     expect(await jump(true)).toEqual(await jump(false));
   });
 
+  for (const [name, wait] of [["rests", 800], ["holds a jump", 100]] as const) {
+    test(`a long swipe with one finger ducks while another one ${name}`, async ({ page }) => {
+      await openDino(page, url);
+      await start(page);
+      const { send, first, second } = await twoFingers(page);
+      await send("touchStart", first);
+      await page.clock.runFor(wait);
+      // Too low to stand under.
+      await place(page, flyer(60, 300));
+      await send("touchStart", first, second);
+      // Long enough for the browser to see a pinch, if it may.
+      for (let i = 1; i <= 6; i++) await send("touchMove", first, { ...second, y: 400 + i * 20 });
+      for (let i = 0; i < 20; i++) {
+        await page.clock.runFor(100);
+        expect(await dino(page)).toEqual(ducking);
+      }
+      // The next cactus may be there already.
+      const kinds = await page.evaluate(() => window.dinoGame.obstacles.map(({ kind }) => kind));
+      expect(kinds, "the flyer has passed").not.toContain("ptera");
+      expect(await isOver(page)).toBe(false);
+      expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+
+      await send("touchEnd", { ...second, y: 520 });
+      expect(await dino(page), "the finger that ducks has lifted").toEqual(standing);
+    });
+  }
+
+  for (const state of ["waiting", "over"] as const) {
+    test(`pinching zooms the page while the game is ${state}`, async ({ page }) => {
+      await openDino(page, url);
+      if (state === "over") {
+        await crash(page);
+        expect(await isOver(page)).toBe(true);
+      }
+      const { send, first, second } = await twoFingers(page);
+      // The two fingers of a pinch never land at the same moment, so the first one starts a run.
+      await send("touchStart", first);
+      await page.clock.runFor(150);
+      expect(await isOver(page)).toBe(false);
+      await send("touchStart", first, second);
+      for (let i = 1; i <= 6; i++) {
+        await send("touchMove", { ...first, x: 100 - i * 10 }, { ...second, x: 250 + i * 10 });
+      }
+      await send("touchEnd");
+      await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBeGreaterThan(1.2);
+    });
+  }
+
   test("swiping never scrolls or reloads the page", async ({ page }) => {
     await openDino(page, url);
     let loads = 0;
@@ -536,6 +584,51 @@ test.describe("with a finger", () => {
     await up();
     await expect.poll(() => dino(page), { timeout: 2000 }).toEqual(standing);
   });
+
+  test("ducking with a second finger works in real time", { tag: "@timing" }, async ({ page }) => {
+    await openDino(page, url);
+    await start(page);
+    // Far away, so nothing else comes.
+    await place(page, flyer(60, 100_000));
+    await page.clock.resume();
+    const cdp = await page.context().newCDPSession(page);
+    const first = { x: 80, y: 430, id: 1 };
+    const second = { x: 280, y: 430, id: 2 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] });
+    await expect.poll(async () => (await dino(page)).bottom).toBeLessThan(130);
+    await expect.poll(() => dino(page)).toEqual(standing);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first, second] });
+    for (let i = 0; i < 12; i++) {
+      second.y += 10;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [first, second] });
+    }
+    await expect.poll(() => dino(page), { timeout: 2000 }).toEqual(ducking);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [second] });
+    await expect.poll(() => dino(page), { timeout: 2000 }).toEqual(standing);
+  });
+});
+
+test("clicking the page takes the focus off a button, so Space plays again", async ({ page }) => {
+  await openDino(page, url);
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.textContent = "Test";
+    button.onclick = () => (button.dataset.presses = String(Number(button.dataset.presses ?? 0) + 1));
+    document.body.prepend(button);
+  });
+  const button = page.getByRole("button", { name: "Test" });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("data-presses", "1");
+
+  await page.mouse.click(480, 600);
+  await expect(button).not.toBeFocused();
+  await page.clock.runFor(1000);
+  expect(await dino(page)).toEqual(standing);
+  await page.keyboard.press("Space");
+  await page.clock.runFor(100);
+  expect((await dino(page)).bottom, "in the air").toBeLessThan(130);
+  await expect(button).toHaveAttribute("data-presses", "1");
 });
 
 test("only the main mouse button plays, and dragging it does not duck", async ({ page }) => {

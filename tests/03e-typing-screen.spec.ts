@@ -1,18 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { countFrames, drawnFonts, expectIdle } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
+  againButton,
   expectFinished,
   field,
   fixTexts,
   numbers,
   openTyping,
   option,
+  passTheEnd,
   restartButton,
+  results,
   shownText,
+  switchTab,
   typingLetters,
   typingUrl,
   typingWords,
+  verdict,
   wrong,
 } from "./typing";
 
@@ -49,14 +54,6 @@ async function expectCancelled(page: Page, before: string) {
   expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
   expect(await saved(page, "bests")).toBeNull();
 }
-
-/** Waits until every animation that ends has ended. */
-const stillness = (page: Page) =>
-  page.waitForFunction(() =>
-    document.getAnimations().every(
-      (animation) => animation.effect!.getComputedTiming().iterations === Infinity || animation.playState === "finished",
-    ),
-  );
 
 /**
  * How far the cursor is from the letter to type next, and which of the three rows it is in.
@@ -239,7 +236,7 @@ test.describe("the look", () => {
           const opacity = Number(getComputedStyle(el.closest(".options") ?? el).opacity);
           const fade = (colour: Colour) => over(colour, black, opacity);
           const input = el.previousElementSibling?.matches("input") ? el.previousElementSibling : null;
-          let below = el.closest(".box") && !el.matches(".unfocused") ? parse("rgb(17, 17, 17)") : black;
+          let below = el.closest(".box, .chart") && !el.matches(".unfocused") ? parse("rgb(17, 17, 17)") : black;
           if (input) below = over(parse(getComputedStyle(input).backgroundColor), below);
           const [first, second] = [light(fade(over(parse(style.color), below))), light(fade(below))];
           const contrast = (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
@@ -262,6 +259,7 @@ test.describe("the look", () => {
     await typeStart(page, 5);
     await page.clock.runFor(15_000);
     await expectFinished(page);
+    await stillness(page);
     expect(await problems(), "finished").toEqual([]);
   });
 
@@ -295,7 +293,8 @@ test.describe("the layout", () => {
       await page.setViewportSize({ width, height });
       await openTyping(page);
       await page.evaluate(() => document.fonts.ready);
-      const layout = async () => {
+      const places = ["h1", ".choices >> nth=0", ".choices >> nth=1", ".time", ".box", "footer button"];
+      const layout = async (selectors = places) => {
         await stillness(page);
         const { scrollWidth, scrollHeight, scrollY } = await page.evaluate(() => {
           const { scrollWidth, scrollHeight } = document.documentElement;
@@ -303,7 +302,7 @@ test.describe("the layout", () => {
         });
         expect({ scrollWidth, scrollHeight, scrollY }).toEqual({ scrollWidth: width, scrollHeight: height, scrollY: 0 });
         const boxes = [];
-        for (const selector of ["h1", ".choices >> nth=0", ".choices >> nth=1", ".time", ".box", "footer button"]) {
+        for (const selector of selectors) {
           await expect(page.locator(selector)).toBeInViewport({ ratio: 1 });
           boxes.push((await page.locator(selector).boundingBox())!);
         }
@@ -330,8 +329,9 @@ test.describe("the layout", () => {
       await page.keyboard.press("Shift+Tab");
       await page.clock.runFor(12_000);
       await expectFinished(page);
-      await expectSame("finished");
-      await restartButton(page).click();
+      // The results have their own tests in 03f.
+      await againButton(page).click();
+      await expectSame("after the results");
       await typeStart(page, 1);
       await clickOutside(page);
       await expect(message(page)).toHaveText(cancelNote);
@@ -407,8 +407,7 @@ test.describe("the layout", () => {
     await page.keyboard.insertText((await shownText(page)).slice(80, 700));
     await page.clock.runFor(60_000);
     await expectFinished(page);
-    expect(await numbers(page)).toMatchObject({ time: 0, wpm: 140, accuracy: 100 });
-    expect(await endOf("% accuracy")).toBeLessThanOrEqual(340);
+    expect(await results(page)).toMatchObject({ wpm: 140, accuracy: 100, raw: 140, best: 999 });
   });
 
   for (const width of [360, 390, 402]) {
@@ -576,7 +575,7 @@ test.describe("the cursor", () => {
     }
   });
 
-  test("at the end of the text, its row is still the middle one of three", async ({ page }) => {
+  test("before the last letter of the text, its row is still the middle one of three", async ({ page }) => {
     await openTyping(page);
     const text = await shownText(page);
     const before = (await page.locator(".box").boundingBox())!.height;
@@ -585,8 +584,6 @@ test.describe("the cursor", () => {
     expect((await page.locator(".box").boundingBox())!.height).toBe(before);
     await page.keyboard.type(text.at(-1)!);
     await expectFinished(page);
-    await expect(page.locator(".cursor")).toBeHidden();
-    expect((await page.locator(".box").boundingBox())!.height).toBe(before);
   });
 
   test("glides, and the rows slide", async ({ page }) => {
@@ -703,7 +700,7 @@ test.describe("the clock", () => {
       expect(await numbers(page)).toMatchObject({ time: 1, accuracy: undefined });
       await page.clock.runFor(1);
       await expectFinished(page);
-      expect(await numbers(page)).toEqual({ time: 0, wpm: 60 / seconds, accuracy: 100 });
+      expect(await results(page)).toMatchObject({ wpm: 60 / seconds, accuracy: 100, length: seconds });
     });
   }
 
@@ -715,13 +712,12 @@ test.describe("the clock", () => {
     const start = Date.now();
     await page.keyboard.type(text.slice(0, 60), { delay: 100 });
     await expect(page.locator(".numbers")).toHaveText(/^[789]s *\d+ WPM$/);
-    await expect(page.getByText("% accuracy")).toBeVisible({ timeout: 15_000 });
+    await expect(verdict(page)).toBeVisible({ timeout: 15_000 });
     const passed = Date.now() - start;
     expect(passed).toBeGreaterThan(14_900);
     expect(passed).toBeLessThan(16_000);
     // 60 letters and spaces in a quarter of a minute. A half-typed last word counts.
-    expect(await numbers(page)).toEqual({ time: 0, wpm: 48, accuracy: 100 });
-    await expect(best(page)).toHaveText("Best: 48 WPM");
+    expect(await results(page)).toEqual({ wpm: 48, accuracy: 100, raw: 48, best: 48, length: 15 });
   });
 });
 
@@ -853,21 +849,11 @@ test.describe("leaving", () => {
     await expect(message(page)).toHaveText("");
   });
 
-  /** Opens another tab in front of the page. The browser then takes the focus away, as for a visitor. */
-  async function switchTab(page: Page, context: BrowserContext) {
-    const cdp = await context.newCDPSession(page);
-    // Playwright makes every page believe that it has the focus.
-    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false });
-    const other = await context.newPage();
-    await other.bringToFront();
-    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
-  }
-
-  test("another tab during a run cancels it", { tag: "@timing" }, async ({ page, context }) => {
+  test("another tab during a run cancels it", { tag: "@timing" }, async ({ page }) => {
     await openTyping(page);
     const before = await shownText(page);
     await typeStart(page, 30);
-    await switchTab(page, context);
+    await switchTab(page);
     await expectCancelled(page, before);
     await expect(focusHint(page)).toBeVisible();
     await page.bringToFront();
@@ -904,7 +890,7 @@ test.describe("leaving", () => {
     await page.keyboard.press("Tab");
     await page.clock.runFor(10_000);
     await expectFinished(page);
-    await expect(message(page)).toHaveText("");
+    await expect(page.getByText(cancelNote)).toBeHidden();
   });
 
   test("from Restart to anything but the text is leaving", async ({ page }) => {
@@ -959,24 +945,15 @@ test.describe("leaving", () => {
     expect(await typedText(page), "typing goes on at the end").toBe(start + next);
   });
 
-  /** Moves the clock past the end of the run, before the timer of the game can notice. */
-  const passTheEnd = async (page: Page) => {
-    await page.clock.runFor(14_999);
-    await page.evaluate(() => {
-      const stamp = performance.now() + 2;
-      Object.defineProperty(Event.prototype, "timeStamp", { get: () => stamp });
-    });
-  };
-
   test("after the time is up, but before the screen shows it, is a finished run", async ({ page }) => {
     await openTyping(page);
     await typeStart(page, 25);
     await passTheEnd(page);
     await clickOutside(page);
     await expectFinished(page);
-    expect(await numbers(page)).toEqual({ time: 0, wpm: 20, accuracy: 100 });
+    expect(await results(page)).toMatchObject({ wpm: 20, accuracy: 100, raw: 20 });
     expect(await saved(page, "bests")).toEqual({ "15-office": 20 });
-    await expect(message(page)).toHaveText("");
+    await expect(page.getByText(cancelNote)).toBeHidden();
   });
 
   test("a letter after the time is up ends the run and does not count", async ({ page }) => {
@@ -986,24 +963,23 @@ test.describe("leaving", () => {
     await passTheEnd(page);
     await page.keyboard.type(text[25]);
     await expectFinished(page);
-    expect(await numbers(page)).toEqual({ time: 0, wpm: 20, accuracy: 100 });
-    expect(await typedText(page)).toBe(text.slice(0, 25));
+    // With one more letter, the raw speed would be 21.
+    expect(await results(page)).toMatchObject({ wpm: 20, accuracy: 100, raw: 20 });
   });
 
   test("a finished run changes nothing", async ({ page }) => {
     await openTyping(page);
-    const text = await shownText(page);
     await typeStart(page, 25);
     await page.clock.runFor(15_000);
     await expectFinished(page);
     const before = await page.locator("#root").innerHTML();
     await clickOutside(page);
     expect(await page.locator("#root").innerHTML()).toBe(before);
-    await field(page).click();
+    await page.clock.runFor(1000);
+    await againButton(page).focus();
     await page.keyboard.press("Shift+Tab");
-    expect(await shownText(page)).toBe(text);
-    await expect(page.getByText("% accuracy")).toBeVisible();
-    await expect(focusHint(page)).toBeHidden();
+    await expect(option(page, "Office")).toBeFocused();
+    expect(await page.locator("#root").innerHTML()).toBe(before);
   });
 });
 
@@ -1047,8 +1023,8 @@ test.describe("Restart", () => {
       await typeStart(page, i * 10);
       await page.clock.runFor(15_000);
       await expectFinished(page);
-      await expect(best(page)).toHaveText(`Best: ${i * 8} WPM`);
-      await page.keyboard.press("Tab");
+      expect((await results(page)).best).toBe(i * 8);
+      await page.clock.runFor(800);
       await page.keyboard.press("Enter");
       await expect(message(page)).toHaveText(startHint);
     }
@@ -1278,16 +1254,16 @@ test.describe("saved bests", () => {
   test("one for each time and text, also after the tab was closed", async ({ page, context }) => {
     await openTyping(page);
     await finishRun(page, 50);
-    await expect(best(page)).toHaveText("Best: 40 WPM");
+    expect((await results(page)).best).toBe(40);
     await option(page, "Plain").click();
     await expect(best(page)).toHaveText("Best: --");
     await finishRun(page, 25);
-    await expect(best(page)).toHaveText("Best: 20 WPM");
+    expect((await results(page)).best).toBe(20);
     await option(page, "Office").click();
     await expect(best(page)).toHaveText("Best: 40 WPM");
     // A slower run does not replace it.
     await finishRun(page, 20);
-    await expect(best(page)).toHaveText("Best: 40 WPM");
+    expect(await results(page)).toMatchObject({ wpm: 16, best: 40 });
     expect(await saved(page, "bests")).toEqual({ "15-office": 40, "15-plain": 20 });
     await page.close();
 
@@ -1305,10 +1281,10 @@ test.describe("saved bests", () => {
     await saveElsewhere({ "15-office": 90, "60-picky": 70 });
     await finishRun(page, 50);
     expect(await saved(page, "bests")).toEqual({ "15-office": 90, "60-picky": 70 });
-    await expect(best(page)).toHaveText("Best: 90 WPM");
+    expect((await results(page)).best).toBe(90);
 
     await saveElsewhere({ "15-office": 30, "60-picky": 75 });
-    await restartButton(page).click();
+    await againButton(page).click();
     await finishRun(page, 125);
     expect(await saved(page, "bests")).toEqual({ "15-office": 100, "60-picky": 75 });
   });
@@ -1331,7 +1307,7 @@ test.describe("saved bests", () => {
       await expect(option(page, "15s"), value).toBeChecked();
       await expect(option(page, "Office"), value).toBeChecked();
       await finishRun(page, 50);
-      await expect(best(page), value).toHaveText("Best: 40 WPM");
+      expect((await results(page)).best, value).toBe(40);
       expect(await saved(page, "bests"), value).toMatchObject({ "15-office": 40 });
     }
     expect(problems).toEqual([]);
@@ -1350,7 +1326,7 @@ test.describe("saved bests", () => {
       }, blocked);
       await openTyping(page);
       await finishRun(page, 50);
-      await expect(best(page)).toHaveText("Best: 40 WPM");
+      expect((await results(page)).best).toBe(40);
       await option(page, "Plain").click();
       await expect(option(page, "Plain")).toBeChecked();
       await finishRun(page, 25);

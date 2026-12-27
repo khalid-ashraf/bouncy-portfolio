@@ -51,30 +51,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Taps count anywhere on the page. They must not select the hint, zoom or reload the page,
-    // but pinching still zooms.
-    what: "page rule",
-    files: "assets/*.css",
-    find: /\.page\{/g,
-    replace: "html{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}$&",
-    count: 1,
-  },
-  {
-    // On a phone, the canvas alone is too small to tap. One is added and one is removed.
-    what: "tap listener",
-    files: "assets/*.js",
-    find: /[\w$.]+(\.(?:add|remove)EventListener\(`pointerdown`,this\.onPointerDown\))/g,
-    replace: "window$1",
-    count: 2,
-  },
-  {
-    what: "hint text",
-    files: "assets/*.js",
-    find: /`Press space to jump · ↓ to duck`/g,
-    replace: "matchMedia(`(pointer:coarse)`).matches?`Tap anywhere to jump`:$&",
-    count: 1,
-  },
-  {
     // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
     what: "start of the app",
     files: "assets/*.js",
@@ -191,12 +167,13 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Leaves out a flyer behind "GAME OVER", which is 168 wide around 300, with its bottom at 55.
-    // The flyer that ended the game is never there, and the cacti are all lower.
+    // Leaves out a flyer behind "GAME OVER", which is 168 wide, with its bottom at 55. The game
+    // keeps the words away from the flyer that ended it, and the cacti are all lower.
     what: "obstacle drawing",
     files: "assets/*.js",
-    find: /(for\(let [\w$]+ of this\.obstacles)\)(?=[\w$]+\.kind===)/g,
-    replace: "$1.filter(({x,y,w})=>this.state!==`crashed`||y>55||x+w<206||x>394))",
+    find: /(for\(let [\w$]+ of this\.obstacles)\)(?=this\.state===`crashed`&&this\.touchesArrow\()/g,
+    replace:
+      "$1.filter(({x,y,w})=>this.state!==`crashed`||y>55||x+w<this.gameOverX-94||x>this.gameOverX+94))",
     count: 1,
   },
   {
@@ -209,8 +186,8 @@ const dinoPatches = [
   {
     what: "game over text",
     files: "assets/*.js",
-    find: /([\w$]+)\.fillText\(`G A M E   O V E R`,([\w$]+),55\)/g,
-    replace: "$1.letterSpacing=`-1.17px`,$1.fillText(`GAME OVER`,$2,55),$1.letterSpacing=`0px`",
+    find: /([\w$]+)\.fillText\(`G A M E   O V E R`,([\w$]+),([\w$]+)\)/g,
+    replace: "$1.letterSpacing=`-1.17px`,$1.fillText(`GAME OVER`,$2,$3),$1.letterSpacing=`0px`",
     count: 1,
   },
 ];

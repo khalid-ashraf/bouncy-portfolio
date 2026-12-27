@@ -2,14 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { work } from "../src/content/site";
 import { buildStandIns, standIns } from "./demo-stand-ins";
-import { autoplay, crash, lastFrame, openDino } from "./dino";
+import { autoplay, crash, dino, isOver, lastFrame, type Obstacle, openDino } from "./dino";
 import { drawnFonts } from "./helpers";
-
-declare global {
-  interface Window {
-    dinoGame: { ctx: CanvasRenderingContext2D; draw(): void };
-  }
-}
 
 const url = work.projects.find(({ id }) => id === "dino")!.demo!;
 const BLACK = "#000000";
@@ -27,22 +21,6 @@ const backgrounds = (page: Page) =>
     return [getComputedStyle(document.body).backgroundColor, ...corners];
   });
 const allBlack = ["rgb(0, 0, 0)", ...Array(4).fill("0,0,0,255")];
-
-/** The top and bottom of the dino. The ground is at 130. */
-async function dino(page: Page) {
-  const rects = (await lastFrame(page)).rects.filter(({ colour }) => colour === LIME);
-  return { top: Math.min(...rects.map(({ y }) => y)), bottom: Math.max(...rects.map(({ y, h }) => y + h)) };
-}
-
-/** Lets a test reach the game once it is running, to put things where it needs them. */
-const exposeGame = (page: Page) =>
-  page.route("**/*.js", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace("collides(){", "$&window.dinoGame=this;");
-    await route.fulfill({ response, body });
-  });
-
-const isOver = async (page: Page) => (await lastFrame(page)).texts.some(({ text }) => text === "GAME OVER");
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`the game is black on a ${colorScheme} system, whatever theme was saved`, async ({ page }) => {
@@ -138,7 +116,6 @@ test("the hint, the score and GAME OVER use the site's fonts and colours", async
 });
 
 test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ page }) => {
-  await exposeGame(page);
   // Chrome moves a canvas that is read often off the graphics card, which changes the edges of its
   // letters. This keeps it off from the start, so two frames can be compared.
   await page.addInitScript(() => {
@@ -154,7 +131,7 @@ test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ pag
   const seen = await page.evaluate(() => {
     const game = window.dinoGame;
     const { width, height } = game.ctx.canvas;
-    const draw = (clouds: object[], obstacles: object[]) => {
+    const draw = (clouds: object[], obstacles: Obstacle[]) => {
       Object.assign(game, { clouds, obstacles });
       game.draw();
       return new Uint32Array(game.ctx.getImageData(0, 0, width, height).data.buffer);
@@ -166,7 +143,7 @@ test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ pag
     // From the left of the words to the right of them.
     const places = Array.from({ length: 90 }, (_, i) => 100 + i * 4);
     const flyers = [0, 1].map((frame) =>
-      places.map((x) => count(draw([], [{ kind: "ptera", x, y: 30, w: 46, h: 40, frame }]))),
+      places.map((x) => count(draw([], [{ kind: "ptera", size: 1, x, y: 30, w: 46, h: 40, frame }]))),
     );
     const clouds = [30, 40, 52, 60, 71].flatMap((y) => places.map((x) => count(draw([{ x, y }], []))));
     return { flyers, clouds };
@@ -181,13 +158,12 @@ test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ pag
 });
 
 test("flyers stay in sight all the way across the screen during play", async ({ page }) => {
-  await exposeGame(page);
   await openDino(page, url);
   await page.keyboard.press("Space");
   await page.clock.runFor(100);
 
   const parts = await page.evaluate(() => {
-    const count = (obstacles: object[]) => {
+    const count = (obstacles: Obstacle[]) => {
       Object.assign(window.dinoGame, { obstacles });
       window.dinoGame.draw();
       return window.dinoFrame.rects.length;
@@ -196,7 +172,7 @@ test("flyers stay in sight all the way across the screen during play", async ({ 
     const places = Array.from({ length: 160 }, (_, i) => -40 + i * 4);
     // The three heights they fly at.
     return [30, 60, 84].map((y) =>
-      places.map((x) => count([{ kind: "ptera", x, y, w: 46, h: 40, frame: 0 }]) - empty),
+      places.map((x) => count([{ kind: "ptera", size: 1, x, y, w: 46, h: 40, frame: 0 }]) - empty),
     );
   });
   // Four parts for the body, two for the wings, and an eye.
@@ -291,7 +267,7 @@ test("the game starts, jumps, ducks, ends and restarts, and keeps the high score
 });
 
 for (const { input, hint, ...options } of [
-  { input: "tap", hint: "Tap anywhere to jump", hasTouch: true, isMobile: true },
+  { input: "tap", hint: "Tap to jump · swipe down to duck", hasTouch: true, isMobile: true },
   { input: "click", hint: "Press space to jump · ↓ to duck", hasTouch: false, isMobile: false },
 ]) {
   test.describe(`with a ${input}`, () => {
@@ -373,7 +349,8 @@ for (const width of [360, 402, 960]) {
     const { texts } = await lastFrame(page);
     expect(texts).toHaveLength("HI 99999".length + "00000".length + 1);
     expect(Math.min(...texts.map(({ left }) => left))).toBeGreaterThan(0);
-    expect(Math.max(...texts.map(({ right }) => right))).toBeLessThan(600);
+    // A narrow upright screen shows less of the track.
+    expect(Math.max(...texts.map(({ right }) => right))).toBeLessThan(width < 600 ? 360 : 600);
 
     // axe waits on timers.
     await page.clock.resume();
@@ -429,8 +406,7 @@ test.describe("build:demos", () => {
     expect(stderr).toBe("");
     expect(status).toBe(0);
     expect(built("dino/assets/index.css")).toBe(
-      "body{margin:0}html{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}" +
-        ".page{display:flex}.page p{color:var(--fg-muted);margin:0}",
+      "body{margin:0}.page{display:flex}.page p{color:var(--fg-muted);margin:0}",
     );
     expect(built("dino/index.html")).toBe(
       '<meta charset="UTF-8">\n<meta name="robots" content="noindex">\n<link rel="stylesheet" href="../theme/theme.css">\n<title>demo</title>\n',
@@ -447,9 +423,6 @@ test.describe("build:demos", () => {
   const failures = [
     { what: "light and dark colours", needs: ":root{", expected: 2 },
     { what: "hint colour", needs: "opacity:.7" },
-    { what: "page rule", needs: ".page{" },
-    { what: "tap listener", needs: "e.addEventListener(`pointerdown`", expected: 2 },
-    { what: "hint text", needs: "Press space" },
     { what: "start of the app", needs: "createRoot" },
     { what: "first theme", needs: "useState" },
     { what: "theme button", needs: "onToggle" },

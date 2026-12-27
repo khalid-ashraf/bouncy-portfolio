@@ -14,7 +14,7 @@ You review one pull request. You did not write it.
 1. The PR's description and `git diff main...HEAD`, plus the surrounding code.
 2. In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-plan.md`: the sections it lists.
 
-Record `git rev-parse HEAD`. Your review counts only for that commit.
+Record `git rev-parse HEAD`. Name it in your review.
 
 ## Review in two parts
 Judge each part on its own. Never let a good result in one soften the other.
@@ -29,12 +29,15 @@ Judge each part on its own. Never let a good result in one soften the other.
 - Code that is duplicated, needlessly complex or badly named.
 - Ported files without their source comment, or packages the task does not list.
 
+## Targeted recheck
+If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so.
+
 ## Every finding needs proof
 Give one of these, or leave the finding out:
 - a failing test or script, with its command and output
 - an exact code path: `file:line`, the input that triggers it, and the wrong result
 
-**Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. Do not report personal taste. No findings is a good result.
+**Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. If something differs from the task but is openly listed in the PR, and might be better, put it under "Questions for Khalid" with proof, not under blocking. If the PR or the task records his answer, it is settled. Report every problem the first time you see it, at the level you mean: do not leave a note now that would block later. Do not report personal taste. No findings is a good result.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
@@ -60,7 +63,8 @@ Your report is posted publicly on the PR, so include nothing from the planning f
 Commit: <SHA>
 ### Matches the task: PASS or FAIL
 ### Code quality: PASS or FAIL
+### Questions for Khalid
 ### Notes
 ```
 
-List blocking findings under the part they belong to, worst first. The review fails if either part fails.
+List blocking findings under the part they belong to, worst first. The review fails if either part fails. A question for Khalid does not make it fail.

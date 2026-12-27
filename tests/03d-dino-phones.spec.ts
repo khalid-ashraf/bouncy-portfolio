@@ -125,6 +125,8 @@ for (const [name, viewport] of Object.entries({
   "at 960px": desktop,
   "at 1440px": { width: 1440, height: 900 },
   "on a phone held sideways": sideways,
+  // The game is narrower than 600px here, as on an upright phone.
+  "on a small phone held sideways": { width: 568, height: 320 },
   "on a tablet held upright": { width: 768, height: 1024 },
 })) {
   test(`the picture and the speed are the same as before ${name}`, async ({ page }) => {
@@ -408,22 +410,82 @@ test.describe("with a finger", () => {
     expect(await landing(true)).toBeLessThan((await landing(false)) / 2);
   });
 
-  test("a second finger can jump while the first one still ducks", async ({ page }) => {
-    await openDino(page, url);
-    await start(page);
+  /** Two real fingers, which start at different places. */
+  async function twoFingers(page: Page) {
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number; id: number }[]) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-    await touch("touchStart", { x: 100, y: 400, id: 1 });
-    await touch("touchMove", { x: 100, y: 450, id: 1 });
-    await page.clock.runFor(300);
-    expect(await dino(page)).toEqual(ducking);
-    await touch("touchStart", { x: 100, y: 450, id: 1 }, { x: 250, y: 400, id: 2 });
-    await page.clock.runFor(100);
-    expect((await dino(page)).bottom).toBeLessThan(130);
-    await touch("touchEnd");
-    await page.clock.runFor(1000);
-    expect(await dino(page)).toEqual(standing);
+    const send = async (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number; id: number }[]) => {
+      await cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await page.clock.runFor(50);
+    };
+    const first = { x: 100, y: 400, id: 1 };
+    const second = { x: 250, y: 400, id: 2 };
+    const swiped = { ...first, y: 450 };
+    return { send, first, second, swiped };
+  }
+
+  for (const [name, secondLifts] of [["taps", true], ["stays down", false]] as const) {
+    test(`the first finger keeps ducking when a second one ${name}`, async ({ page }) => {
+      await openDino(page, url);
+      await start(page);
+      const { send, first, second, swiped } = await twoFingers(page);
+      await send("touchStart", first);
+      await send("touchMove", swiped);
+      await page.clock.runFor(300);
+      expect(await dino(page)).toEqual(ducking);
+
+      // Too low to stand under.
+      await place(page, flyer(60, 250));
+      await send("touchStart", swiped, second);
+      expect(await dino(page)).toEqual(ducking);
+      if (secondLifts) await send("touchEnd", second);
+      for (let i = 0; i < 15; i++) {
+        await page.clock.runFor(100);
+        expect(await dino(page)).toEqual(ducking);
+      }
+      expect(await page.evaluate(() => window.dinoGame.obstacles), "the flyer has passed").toEqual([]);
+
+      await send("touchEnd", swiped);
+      expect(await dino(page), "the finger that ducks has lifted").toEqual(standing);
+      expect(await isOver(page)).toBe(false);
+    });
+  }
+
+  for (const order of ["first", "second"] as const) {
+    test(`after two fingers swiped down, the dino ducks until both lift, the ${order} one first`, async ({ page }) => {
+      await openDino(page, url);
+      await start(page);
+      const { send, first, second, swiped } = await twoFingers(page);
+      const secondSwiped = { ...second, y: 450 };
+      await send("touchStart", first);
+      await send("touchMove", swiped);
+      await send("touchStart", swiped, second);
+      await send("touchMove", swiped, secondSwiped);
+      const lifts = order === "first" ? [swiped, secondSwiped] : [secondSwiped, swiped];
+      await send("touchEnd", lifts[0]);
+      await page.clock.runFor(300);
+      expect(await dino(page)).toEqual(ducking);
+      await send("touchEnd", lifts[1]);
+      expect(await dino(page)).toEqual(standing);
+    });
+  }
+
+  test("a second finger can jump while the first one rests on the screen", async ({ context }) => {
+    const jump = async (firstLifts: boolean) => {
+      const page = await context.newPage();
+      await openDino(page, url);
+      await start(page);
+      const { send, first, second } = await twoFingers(page);
+      await send("touchStart", first);
+      await page.clock.runFor(1000);
+      expect(await dino(page)).toEqual(standing);
+      await send("touchStart", first, second);
+      expect((await dino(page)).bottom).toBeLessThan(130);
+      // Only the finger that jumped can cut its jump short.
+      if (firstLifts) await send("touchEnd", first);
+      else await page.clock.runFor(50);
+      return path(page, 1000);
+    };
+    expect(await jump(true)).toEqual(await jump(false));
   });
 
   test("swiping never scrolls or reloads the page", async ({ page }) => {

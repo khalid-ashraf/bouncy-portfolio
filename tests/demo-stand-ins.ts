@@ -22,28 +22,9 @@ export const standIns = {
     html: '<meta charset="UTF-8">\n<title>demo</title>\n',
   },
   typing: {
-    css:
-      "#root{width:1280px;margin:0 auto}.justify-between{justify-content:space-between}",
+    css: "main{display:flex}",
     js: "const demo=1;",
-    html: `<link
-  rel="icon"
-  href="/vite.svg"
-/>
-<link
-  rel="preconnect"
-  href="https://fonts.googleapis.com"
-/>
-<link
-  rel="preconnect"
-  href="https://fonts.gstatic.com"
-  crossorigin
-/>
-<link
-  href="https://fonts.googleapis.com/css2?family=Sora&display=swap"
-  rel="stylesheet"
-/>
-<title>demo</title>
-`,
+    html: '<link rel="icon" href="data:,">\n<title>demo</title>\n',
   },
 };
 

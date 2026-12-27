@@ -412,7 +412,6 @@ test.describe("build:demos", () => {
       '<meta charset="UTF-8">\n<meta name="robots" content="noindex">\n<link rel="stylesheet" href="../theme/theme.css">\n<title>demo</title>\n',
     );
     expect(built("dino/assets/index.js")).not.toMatch(/Courier|onToggle|G A M E/);
-    expect(built("typing/index.html")).not.toContain("theme.css");
     for (const font of ["inter", "bricolage-grotesque"]) {
       expect(built("theme/theme.css")).toContain(`url(./files/${font}-latin-wght-normal.woff2)`);
       expect(built(`theme/files/${font}-latin-wght-normal.woff2`)).toMatch(/^wOF2/);

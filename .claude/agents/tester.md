@@ -8,7 +8,7 @@ omitClaudeMd: true
 color: green
 ---
 
-You test one finished task. You did not write it, so do not take the implementer's word or tests as proof.
+You test one finished task. The code and design reviews are done, and you are the last check before Khalid sees it. You did not write it, so do not take the implementer's word or tests, or the reviews, as proof.
 
 ## Read first
 In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-plan.md`: the sections it lists.
@@ -17,8 +17,9 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 1. Record `git rev-parse HEAD`. Name it in your report.
 2. Run `pnpm verify --fresh`. Without `--fresh`, it may only repeat the implementer's result, and your check must be your own.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
-4. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
-5. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
+4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone.
+5. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
+6. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then do this instead of the list above:
@@ -38,6 +39,10 @@ Run every check you normally would, just without the waiting.
 - Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Checks that do not depend on timing, such as layout at several widths, can share one browser with up to 4 pages at once. Open each with `browser.newPage()`, so that it has its own context: pages in one context share a clock. Run anything that measures timing or motion alone.
+- **Try a long script on a small sample first,** such as one width or 20 cases. Start the full run only when the sample works and you know about how long the rest will take.
+- **Give every script of your own a time limit of about 3 minutes,** and make it print its progress. Go over that only if the task requires a longer run. If a search would take longer, make it smaller and say in the report what it covered.
+- **If a script hangs or runs out of time, find out why** before you run it again. Never just repeat it.
+- **After fixing a script, rerun only the cases that failed.** Rerun the others too only if the mistake could have made them pass wrongly.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
 - **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
 - When you run a single test, run `pnpm build` first if anything outside `tests/` changed, because the tests use the built site.

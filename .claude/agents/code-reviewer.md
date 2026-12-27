@@ -29,6 +29,13 @@ Judge each part on its own. Never let a good result in one soften the other.
 - Code that is duplicated, needlessly complex or badly named.
 - Ported files without their source comment, or packages the task does not list.
 
+## You check before the tester
+The full test comes after your review, and it is slow, so find what you can now. For each behaviour the task describes, follow the code through the awkward cases: interruptions, borders and edges, a second finger, fractions, late events, and random content. Where the code leaves you in doubt, try it in the browser.
+
+A design reviewer works at the same time as you, in the project folder:
+- Never build, serve or run tests in the project folder. Make your own copy: `git clone . .scratch/copy-<short SHA>`, then `pnpm install --frozen-lockfile` and `pnpm build` there. Never use a copy from an earlier review, and delete yours when you finish.
+- Leave measuring speed, idle cost and smoothness to the tester, who runs alone. A slow result while two agents work proves nothing.
+
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so.
 
@@ -45,15 +52,14 @@ Run every check you normally would, just without the waiting.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
 - Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.
 - With a stopped clock, measure "settled" with `runFor`, never in real time: nothing moves while the clock stands still, so it would always look settled.
-- Check anything that moves on the real clock at least once. Where the task, the plan or "Rules for every task" gives a number of runs, widths or a time limit, do all of those on the real clock. That includes all 5 runs of every physics check.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
-- **Run builds and `pnpm verify` alone.** They replace `dist/` and need the processor. Until they finish, use no browser, no other server and no other tests, and do not edit project files. Reading, and writing scripts in `.scratch/`, is fine.
-- To prove that a test misses a broken feature, break it in a new temporary copy: `git clone . .scratch/copy-<short SHA>`, then `pnpm install --frozen-lockfile` there. Never use a copy from an earlier review, and delete yours when you finish. Run `pnpm build` in the copy after every change, because the tests use the built site, and then only that test.
+- Do not run anything else in your copy while it builds.
+- To prove that a test misses a broken feature, break it in your copy. Run `pnpm build` there after every change, because the tests use the built site, and then only that test.
 
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop every server you started.
-- CI already runs `pnpm verify`. Run single tests when you need proof.
+- CI already runs `pnpm verify`. Run single tests, in your copy, when you need proof.
 
 ## Report
 Your report is posted publicly on the PR, so include nothing from the planning files' private notes, and no paths from this computer outside the repo.

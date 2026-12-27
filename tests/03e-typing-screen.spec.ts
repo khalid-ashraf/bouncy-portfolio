@@ -411,6 +411,36 @@ test.describe("the layout", () => {
     expect(await endOf("% accuracy")).toBeLessThanOrEqual(340);
   });
 
+  for (const width of [360, 390, 402]) {
+    test(`the note about a cancelled run leaves no word alone on a line at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 874 });
+      await openTyping(page);
+      await page.evaluate(() => document.fonts.ready);
+      const place = async () => ({
+        note: await message(page).boundingBox(),
+        restart: await restartButton(page).boundingBox(),
+      });
+      const before = await place();
+      await typeStart(page, 1);
+      await clickOutside(page);
+      await expect(message(page)).toHaveText(cancelNote);
+      const lines = await message(page).evaluate((el) => {
+        const note = el.firstChild!;
+        const lines = new Map<number, string>();
+        for (const { 0: word, index } of note.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(note, index);
+          range.setEnd(note, index + word.length);
+          const { top } = range.getBoundingClientRect();
+          lines.set(top, [lines.get(top), word].filter(Boolean).join(" "));
+        }
+        return [...lines.values()];
+      });
+      expect(lines).toEqual(["You left, so the run is cancelled.", "Case adjourned."]);
+      expect(await place(), "nothing moves").toEqual(before);
+    });
+  }
+
   // A visitor can add any letters to a word, so these tests do not depend on the text that was picked.
   test("a row never ends inside a word", async ({ page }) => {
     await page.goto(typingUrl);
@@ -462,6 +492,15 @@ test.describe("the layout", () => {
 });
 
 test.describe("the cursor", () => {
+  /** How many letters and spaces come before the row with this number, counted from 0. */
+  const lettersBefore = (page: Page, row: number) =>
+    page.evaluate((row) => {
+      const words = [...document.querySelectorAll(".word")];
+      const tops = [...new Set(words.map((word) => word.getBoundingClientRect().top))];
+      const at = words.findIndex((word) => word.getBoundingClientRect().top === tops[row]);
+      return words.slice(0, at).reduce((sum, word) => sum + word.children.length + 1, 0);
+    }, row);
+
   test("is on the next letter in every row, and the current row is the middle one from the second on", async ({ page }) => {
     await page.setViewportSize({ width: 402, height: 874 });
     await openTyping(page);
@@ -470,12 +509,7 @@ test.describe("the cursor", () => {
     let typed = 0;
     /** Types up to the first letter of the row with this number, counted from 0. */
     const typeToRow = async (row: number) => {
-      const letters = await page.evaluate((row) => {
-        const words = [...document.querySelectorAll(".word")];
-        const tops = [...new Set(words.map((word) => word.getBoundingClientRect().top))];
-        const at = words.findIndex((word) => word.getBoundingClientRect().top === tops[row]);
-        return words.slice(0, at).reduce((sum, word) => sum + word.children.length + 1, 0);
-      }, row);
+      const letters = await lettersBefore(page, row);
       await page.keyboard.type(text.slice(typed, letters - 1));
       await expectCursorOnLetter(page, row === 1 ? 0 : 1);
       await page.keyboard.type(text[letters - 1]);
@@ -561,6 +595,55 @@ test.describe("the cursor", () => {
     await expect(page.locator(".cursor")).toHaveCSS("transition-duration", "0.1s");
     await expect(page.locator(".text")).toHaveCSS("transition-duration", "0.2s");
   });
+
+  for (const width of [402, 1440]) {
+    test(`stays on the middle line while the rows slide at ${width}px`, { tag: "@timing" }, async ({ page }) => {
+      await page.setViewportSize({ width, height: 874 });
+      await fixTexts(page);
+      await page.goto(typingUrl);
+      await page.evaluate(() => document.fonts.ready);
+      // Every word is wrong, so Backspace can go back over all of them.
+      const text = (await shownText(page)).replace(/\S(?= )/g, wrong);
+      const start = await lettersBefore(page, 1);
+      const end = (await lettersBefore(page, 3)) + 3;
+      await page.keyboard.insertText(text.slice(0, start));
+      await expectCursorOnLetter(page, 1);
+      await stillness(page);
+
+      /** Watches every frame until the rows stand still again. */
+      const watch = async (type: () => Promise<void>) => {
+        const frames = await page.evaluateHandle(() => {
+          const frames: { cursor: number; text: number }[] = [];
+          const middleOf = (selector: string) => {
+            const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
+            return top + height / 2;
+          };
+          const look = () => {
+            const rows = middleOf(".rows");
+            frames.push({ cursor: middleOf(".cursor") - rows, text: middleOf(".text") - rows });
+            requestAnimationFrame(look);
+          };
+          look();
+          return frames;
+        });
+        await type();
+        await stillness(page);
+        const seen = await frames.jsonValue();
+        // Two rows, and several frames of each slide.
+        expect(new Set(seen.map(({ text }) => text)).size, "the rows slide").toBeGreaterThan(8);
+        const distances = seen.map(({ cursor }) => Math.abs(cursor));
+        expect(Math.max(...distances), "pixels from the middle line").toBeLessThanOrEqual(1);
+      };
+      // Quickly, so that the next letters come during a slide.
+      await watch(() => page.keyboard.type(text.slice(start, end), { delay: 25 }));
+      await expectCursorOnLetter(page, 1);
+      await watch(async () => {
+        for (let i = start; i < end; i++) await page.keyboard.press("Backspace", { delay: 25 });
+      });
+      await expectCursorOnLetter(page, 1);
+      expect(await typedText(page)).toBe(text.slice(0, start));
+    });
+  }
 
   test("with reduced motion, it is steady, and everything jumps", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -845,7 +928,22 @@ test.describe("leaving", () => {
   test("clicking, dragging and right-clicking in the text box is not leaving", async ({ page }) => {
     await openTyping(page);
     const start = await typeStart(page, 20);
-    const { x, y, width, height } = (await page.locator(".box").boundingBox())!;
+    const box = async () => (await page.locator(".box").boundingBox())!;
+    // The border is part of the box too. Zoomed out to 50%, the browser draws it two pixels wide.
+    for (const border of [1, 2]) {
+      await page.addStyleTag({ content: `.box { border-width: ${border}px !important; }` });
+      const { x, y, width, height } = await box();
+      const [left, middle, right] = [Math.round(x), Math.round(x + width / 2), Math.round(x + width) - 1];
+      const [top, centre, bottom] = [Math.round(y), Math.round(y + height / 2), Math.round(y + height) - 1];
+      for (const [atX, atY] of [
+        [left, centre], [right, centre], [middle, top], [middle, bottom],
+        [left, top], [right, top], [left, bottom], [right, bottom],
+      ]) {
+        await page.mouse.click(atX, atY);
+        expect(await typedText(page), `a border of ${border}px, after a click at ${atX}, ${atY}`).toBe(start);
+      }
+    }
+    const { x, y, width, height } = await box();
     await page.mouse.click(x + 10, y + 10);
     await page.mouse.click(x + width - 5, y + height - 5);
     await page.mouse.dblclick(x + width / 2, y + height / 2);

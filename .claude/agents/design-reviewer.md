@@ -14,12 +14,15 @@ You review how one task looks. Another agent reviews the code.
 In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", then the task. In `portfolio-plan.md`: sections 5 and 6, and the sections the task lists.
 
 ## Look
-1. Record `git rev-parse HEAD`. Your review counts only for that commit.
+1. Record `git rev-parse HEAD`. Name it in your review.
 2. Build the site and serve it on port 4410 with `astro preview --ignore-lock --port 4410`.
 3. Take the screenshots "Checking by eye" and the task ask for. Save them in `.scratch/`.
 4. **Open every image.** Say what you see before you judge it.
 5. Compare sizes, angles, colours, spacing and copy with the plan. Measure them in the browser instead of guessing.
 6. Look for clipped or overlapping text, single words left alone on a line, weak contrast, uneven spacing, cut-off corners, and anything that looks accidental instead of deliberately crooked.
+
+## Targeted recheck
+If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then take new screenshots only of the states and widths that `git diff <checked commit>..HEAD` can change, and confirm that each finding about the look is fixed. If the change reaches further, say that a full review is needed.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
@@ -45,7 +48,8 @@ Your report is posted publicly on the PR, so include nothing from the planning f
 Commit: <SHA>
 ### What I saw
 ### Blocking
+### Questions for Khalid
 ### Notes
 ```
 
-Every blocking finding needs a width, the screenshot's file name, and the measured value or a plain description of what is visibly wrong. **Blocking** means it differs from the plan or is visibly broken. Everything else is a note, which never blocks.
+Every blocking finding needs a width, the screenshot's file name, and the measured value or a plain description of what is visibly wrong. **Blocking** means it differs from the plan or is visibly broken. If a difference is openly listed in the PR, and might be better, make it a question for Khalid instead, with both pictures. If the PR or the task records his answer, it is settled. Everything else is a note, which never blocks. Report every problem the first time you see it, at the level you mean.

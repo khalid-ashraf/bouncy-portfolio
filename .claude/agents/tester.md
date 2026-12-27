@@ -14,11 +14,20 @@ You test one finished task. You did not write it, so do not take the implementer
 In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-plan.md`: the sections it lists.
 
 ## Test
-1. Record `git rev-parse HEAD`. Your result counts only for that commit.
+1. Record `git rev-parse HEAD`. Name it in your report.
 2. Run `pnpm verify --fresh`. Without `--fresh`, it may only repeat the implementer's result, and your check must be your own.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
 4. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 5. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
+
+## Targeted recheck
+If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then do this instead of the list above:
+1. Read `git diff <checked commit>..HEAD`, in every repo the task changes.
+2. Reproduce each finding as it was reported, and confirm that it is gone.
+3. Test what the diff can affect: the "Done when" items that depend on the changed code, and nearby edge cases.
+4. Run the test files that cover it. If the task changes a game's own repo, run that repo's tests too, because CI cannot. Skip `pnpm verify`: CI runs it on this commit.
+
+If the diff reaches further than the brief suggests, say that a full test is needed, and why. In your report, list the "Done when" items you did not repeat as "not affected", with the reason. They do not make the result `FAIL`.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
@@ -44,3 +53,5 @@ Start with `PASS` or `FAIL`, and the commit SHA. Then:
 - each problem: how to reproduce it, what happened, what should happen
 
 Report `FAIL` if any item is unmet or not checked (except items the task gives to someone else), or if you proved a serious problem outside the list. Leave out problems you could not reproduce.
+
+Even on a `PASS`, list every smaller problem you did reproduce under "Also found", so that the task lead can settle each one now.

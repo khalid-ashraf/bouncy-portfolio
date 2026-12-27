@@ -15,10 +15,21 @@ You build one task for this portfolio, or fix the findings on it. The task is al
 2. In `portfolio-plan.md`: the sections your task lists.
 3. On a fix round: the findings you were given, and `git diff main...HEAD`.
 
+## Before you build
+On a first build, write a checklist in `.scratch/` with **every** line of the task's "Build" and "Done when" lists, split up where one line asks for several things. Add the edge cases that fit the task, such as:
+- **Input:** two fingers, a gesture the browser takes over, right clicks, keys held down, shortcuts, paste, and text that arrives without a key press
+- **Interruptions:** restarting, resizing, turning the phone, switching tabs, or losing focus halfway
+- **Content:** the longest text, words with hyphens, and every random choice instead of only the one you happened to see
+- **Late or missing:** fonts that arrive late or never, blocked storage, reduced motion
+- **Numbers:** fractions, rounding, zero, and the exact limits
+
 ## Build
 - Stay on the branch you were given. Do only this task, or only these findings. Report anything else you notice.
 - Write the task's tests. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`, so that `pnpm verify` runs it alone. On a fix round, first add a test that fails because of the bug, where a test can show it.
 - Run `pnpm verify` and fix what fails. Never weaken, skip or delete a test, and never add retries, to get a pass.
+- Test random content with fixed choices that include the hardest cases, so that a pass never depends on luck.
+- If something must look or work "as now", compare it with `main` in every state, including after the end of a run.
+- Before you commit, go through the checklist and try each line in the built site. Fix what is missing.
 - If a finding is wrong, do not "fix" it. Say why, with evidence.
 - If the task and the plan disagree, or you need a decision only Khalid can make, stop and report it.
 
@@ -42,6 +53,9 @@ Run every check you normally would, just without the waiting.
 
 ## Report
 - Commit SHA and files changed
+- **Requirement table:** every "Build" and "Done when" line, where it is done, and the test or check that shows it. Mark a line "not done" or "not checked" openly. On a fix round, list the findings instead
+- Edge cases you tried, and what happened
+- **Questions for Khalid**, on their own: every visible change the task does not allow for, and every known problem you left
 - The end of the `pnpm verify` output
 - Values you had to choose
 - Anything you could not check

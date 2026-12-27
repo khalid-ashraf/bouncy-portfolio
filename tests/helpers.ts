@@ -24,6 +24,14 @@ export async function drawnFonts(page: Page, locator: Locator) {
   return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
 }
 
+/** Waits until every animation that ends has ended. */
+export const stillness = (page: Page) =>
+  page.waitForFunction(() =>
+    document.getAnimations().every(
+      (animation) => animation.effect!.getComputedTiming().iterations === Infinity || animation.playState === "finished",
+    ),
+  );
+
 /** Counts the frames the page asks for, for `expectIdle`. Call it before opening the page. */
 export function countFrames(page: Page) {
   return page.addInitScript(() => {

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Frame, type Page } from "@playwright/test";
 import { work } from "../src/content/site";
 
 export const typingUrl = work.projects.find(({ id }) => id === "typing")!.demo!;
@@ -35,15 +35,59 @@ export async function openTyping(page: Page, url = typingUrl) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
-/** The numbers above the text. The speed and the accuracy are undefined while they are not shown. */
-export async function numbers(page: Page) {
-  const text = (await page.locator(".numbers").innerText()).replace(/\s+/g, " ");
-  const number = (find: RegExp) => {
-    const found = text.match(find)?.[1];
-    return found === undefined ? undefined : Number(found);
-  };
-  return { time: number(/(\d+)s/), wpm: number(/(\d+) WPM/), accuracy: number(/(\d+)% accuracy/) };
+/** Clicks on the empty page, outside everything. */
+export const clickOutside = (page: Page) => page.mouse.click(3, 3);
+
+/** Moves the clock past the end of a run of 15 seconds, before the timer of the game can notice. */
+export async function passTheEnd(page: Page, game: Page | Frame = page) {
+  await page.clock.runFor(14_999);
+  await game.evaluate(() => {
+    const stamp = performance.now() + 2;
+    Object.defineProperty(Event.prototype, "timeStamp", { get: () => stamp });
+  });
 }
 
-/** Only the end shows the accuracy. */
-export const expectFinished = (page: Page) => expect(page.getByText("% accuracy")).toBeVisible();
+/** Opens another tab in front of the page. The browser then takes the focus away, as for a visitor. */
+export async function switchTab(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  // Playwright makes every page believe that it has the focus.
+  await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+}
+
+/** The number that the pattern finds, or undefined if it is not shown. */
+function numberIn(text: string, find: RegExp) {
+  const found = text.match(find)?.[1];
+  return found === undefined ? undefined : Number(found);
+}
+
+/** The numbers above the text. */
+export async function numbers(page: Page) {
+  const text = (await page.locator(".numbers").innerText()).replace(/\s+/g, " ");
+  return {
+    time: numberIn(text, /(\d+)s/),
+    wpm: numberIn(text, /(\d+) WPM/),
+    accuracy: numberIn(text, /(\d+)% accuracy/),
+  };
+}
+
+export const verdict = (page: Page) => page.locator(".verdict");
+export const againButton = (page: Page) => page.getByRole("button", { name: "Appeal: try again" });
+export const copyButton = (page: Page) => page.getByRole("button", { name: "Copy result" });
+
+/** Only the results have a verdict. */
+export const expectFinished = (page: Page) => expect(verdict(page)).toBeVisible();
+
+/** The numbers of the results, with the length of the run in seconds. The best is undefined if there is none. */
+export async function results(page: Page) {
+  const stats = (await page.locator(".stat").allInnerTexts()).join(" ");
+  return {
+    wpm: numberIn(stats, /(\d+) WPM/),
+    accuracy: numberIn(stats, /(\d+)% accuracy/),
+    raw: numberIn(stats, /(\d+) raw WPM/),
+    best: numberIn(stats, /(\d+) (?:New )?best$/),
+    length: numberIn(await page.locator(".chart").innerText(), /([\d.]+)s$/),
+  };
+}

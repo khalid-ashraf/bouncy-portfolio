@@ -7,6 +7,7 @@ import {
   openTyping,
   option,
   restartButton,
+  results,
   shownText,
   typingLetters,
   typingUrl as url,
@@ -32,8 +33,7 @@ test.describe("the numbers on screen", () => {
 
     await page.clock.runFor(30_000);
     await expectFinished(page);
-    expect(await numbers(page)).toEqual({ wpm: 10, accuracy: 100, time: 0 });
-    await expect(page.locator(".best")).toHaveText("Best: 10 WPM");
+    expect(await results(page)).toEqual({ wpm: 10, accuracy: 100, raw: 10, best: 10, length: 60 });
   });
 
   test("a run with a corrected mistake, extra letters and a word left too early", async ({ page }) => {
@@ -56,10 +56,11 @@ test.describe("the numbers on screen", () => {
     }
     await page.clock.runFor(60_000);
     await expectFinished(page);
-    expect(await numbers(page)).toEqual({
+    expect(await results(page)).toMatchObject({
       wpm: Math.round(correct / 5),
       accuracy: Math.floor(((presses - 40) * 100) / presses),
-      time: 0,
+      raw: Math.round(presses / 5),
+      length: 60,
     });
   });
 
@@ -69,7 +70,8 @@ test.describe("the numbers on screen", () => {
     await page.clock.runFor(45_500);
     await page.keyboard.insertText(text.slice(1));
     await expectFinished(page);
-    expect(await numbers(page)).toEqual({ wpm: Math.round(text.length / 5 / (45.5 / 60)), accuracy: 100, time: 15 });
+    const wpm = Math.round(text.length / 5 / (45.5 / 60));
+    expect(await results(page)).toEqual({ wpm, accuracy: 100, raw: wpm, best: wpm, length: 45.5 });
   });
 
   test("keys after the end change nothing", async ({ page }) => {
@@ -77,12 +79,12 @@ test.describe("the numbers on screen", () => {
     await page.keyboard.type(text.slice(0, 20));
     await page.clock.runFor(60_000);
     await expectFinished(page);
-    const before = { numbers: await numbers(page), page: await page.locator("#root").innerHTML() };
+    const before = await page.locator("#root").innerHTML();
 
     await page.keyboard.type(text.slice(20, 60));
     await page.keyboard.press("Backspace");
     await page.clock.runFor(5_000);
-    expect({ numbers: await numbers(page), page: await page.locator("#root").innerHTML() }).toEqual(before);
+    expect((await page.locator("#root").innerHTML()) === before, "the page is unchanged").toBe(true);
   });
 
   // Dictation and the emoji panel insert text without a key press.
@@ -109,8 +111,7 @@ test.describe("the numbers on screen", () => {
     await page.keyboard.type((await shownText(page)).slice(0, 50) + wrong.repeat(20));
     await page.clock.runFor(60_000);
     await expectFinished(page);
-    expect((await numbers(page)).accuracy).toBe(71);
-    await expect(page.locator(".best")).toHaveText("Best: --");
+    expect(await results(page)).toMatchObject({ accuracy: 71, best: undefined });
   });
 });
 

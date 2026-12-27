@@ -20,22 +20,20 @@ const sharedPatches = [
     replace: '$1<meta name="robots" content="noindex">$&',
     count: 1,
   },
+  {
+    // Comes before the demo's own styles, so those win.
+    what: "place for the theme",
+    files: "index.html",
+    find: /(\s*)<title>/g,
+    replace: '$1<link rel="stylesheet" href="../theme/theme.css">$&',
+    count: 1,
+  },
 ];
-
-// Comes before the demo's own styles, so those win.
-const themeLink = {
-  what: "place for the theme",
-  files: "index.html",
-  find: /(\s*)<title>/g,
-  replace: '$1<link rel="stylesheet" href="../theme/theme.css">$&',
-  count: 1,
-};
 
 /** The game fades between a day and a night colour. With both the same, it is always dark. */
 const dayAndNight = (rgb) => `[[${rgb}],[${rgb}]]`;
 
 const dinoPatches = [
-  themeLink,
   {
     what: "light and dark colours",
     files: "assets/*.css",
@@ -192,43 +190,10 @@ const dinoPatches = [
   },
 ];
 
-const typingPatches = [
-  {
-    what: "fixed 1280px width",
-    files: "assets/*.css",
-    find: /#root\{width:1280px/g,
-    replace: "#root{width:100%;max-width:1280px",
-    count: 1,
-  },
-  {
-    what: "Google Fonts links",
-    files: "index.html",
-    find: /\s*<link\s[^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/g,
-    replace: "",
-    count: 3,
-  },
-  {
-    // The file does not exist. With no icon at all, the browser would ask for /favicon.ico.
-    what: "missing icon",
-    files: "index.html",
-    find: /href="\/vite\.svg"/g,
-    replace: 'href="data:,"',
-    count: 1,
-  },
-  {
-    // On narrow screens, the difficulty buttons move under the stats instead of off the edge.
-    what: "header row rule",
-    files: "assets/*.css",
-    find: /\.justify-between\{justify-content:space-between\}/g,
-    replace: "$&@media(width<960px){.justify-between{flex-wrap:wrap;gap:.5rem}}",
-    count: 1,
-  },
-];
-
 const demos = [
   { name: "dino", repo: "../react/dino-game", patches: dinoPatches },
-  { name: "typing", repo: "../prac/typing-test", patches: typingPatches },
-].map(({ name, repo, patches }) => {
+  { name: "typing", repo: "../prac/typing-test" },
+].map(({ name, repo, patches = [] }) => {
   const repoDir = resolve(root, repo);
   return {
     name,

@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
@@ -13,6 +12,9 @@ import {
   passTheEnd,
   restartButton,
   results,
+  saved,
+  seriousProblems,
+  setHidden,
   shownText,
   switchTab,
   typingLetters,
@@ -33,9 +35,6 @@ const best = (page: Page) => page.locator(".best");
 
 /** What the visitor typed so far, as the game sees it. */
 const typedText = (page: Page) => field(page).inputValue();
-
-const saved = (page: Page, name: "options" | "bests") =>
-  page.evaluate((name) => JSON.parse(localStorage.getItem(`typing-test:${name}`) ?? "null"), name);
 
 /** Types the start of the text correctly, and returns it. */
 async function typeStart(page: Page, length: number) {
@@ -263,22 +262,17 @@ test.describe("the look", () => {
 
   test("axe finds nothing serious on any screen", async ({ page }) => {
     await page.goto(typingUrl);
-    const serious = async () => {
-      await stillness(page);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
-    };
-    expect(await serious(), "first screen").toEqual([]);
+    expect(await seriousProblems(page), "first screen").toEqual([]);
     await typeStart(page, 5);
     await page.keyboard.type(wrong);
-    expect(await serious(), "typing").toEqual([]);
+    expect(await seriousProblems(page), "typing").toEqual([]);
     await clickOutside(page);
     await expect(message(page)).toHaveText(cancelNote);
-    expect(await serious(), "cancelled").toEqual([]);
+    expect(await seriousProblems(page), "cancelled").toEqual([]);
     await field(page).click();
     await page.keyboard.insertText(await shownText(page));
     await expectFinished(page);
-    expect(await serious(), "finished").toEqual([]);
+    expect(await seriousProblems(page), "finished").toEqual([]);
   });
 });
 
@@ -306,9 +300,9 @@ test.describe("the layout", () => {
         }
         return boxes;
       };
-      const first = await layout();
-      const expectSame = async (when: string) => {
-        (await layout()).forEach((box, i) => {
+      let first = await layout();
+      const expectSame = async (when: string, selectors = places) => {
+        (await layout(selectors)).forEach((box, i) => {
           for (const side of ["x", "y", "width", "height"] as const) {
             expect(Math.abs(box[side] - first[i][side]), `${when}: ${side} of ${i}`).toBeLessThanOrEqual(1);
           }
@@ -329,7 +323,9 @@ test.describe("the layout", () => {
       await expectFinished(page);
       // The results have their own tests in 03f.
       await againButton(page).click();
-      await expectSame("after the results");
+      await expectSame("after the results", places.slice(0, -1));
+      // There is a best run to race now, and Restart makes room for the switch next to it.
+      first = await layout();
       await typeStart(page, 1);
       await clickOutside(page);
       await expect(message(page)).toHaveText(cancelNote);
@@ -863,14 +859,9 @@ test.describe("leaving", () => {
     await openTyping(page);
     const before = await shownText(page);
     await typeStart(page, 30);
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((hidden) => {
-        Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }, hidden);
-    await setHidden(false);
+    await setHidden(page, false);
     expect(await shownText(page), "becoming visible is not leaving").toBe(before);
-    await setHidden(true);
+    await setHidden(page, true);
     await expectCancelled(page, before);
   });
 

@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
   againButton,
   clickOutside,
   copyButton,
+  evidenceButton,
   expectFinished,
   field,
   fixTexts,
@@ -13,6 +13,7 @@ import {
   option,
   passTheEnd,
   results,
+  seriousProblems,
   shownText,
   switchTab,
   typingUrl,
@@ -517,7 +518,7 @@ test.describe("the first 0.8 seconds", () => {
       await openTyping(page);
       await finishRun(page);
       await page.clock.runFor(800);
-      await page.keyboard.press("Tab");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
       await expect(copyButton(page)).toBeFocused();
       const hold = async () => {
         for (let i = 0; i < 5; i++) await page.keyboard.down(key);
@@ -527,7 +528,7 @@ test.describe("the first 0.8 seconds", () => {
       await expect(page.getByText("Copied.")).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies.length)).toBe(1);
 
-      await page.keyboard.press("Shift+Tab");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
       await hold();
       await expect(field(page)).toBeFocused();
       await expect(field(page)).toHaveValue("");
@@ -581,9 +582,11 @@ test.describe("the focus", () => {
     await expect(againButton(page)).toHaveCSS("outline-width", "2px");
     await expect(page.getByRole("button", { name: "Restart" })).toHaveCount(0);
     await page.clock.runFor(800);
-    await page.keyboard.press("Tab");
-    await expect(copyButton(page)).toBeFocused();
-    for (const stop of [againButton(page), option(page, "Office"), option(page, "15s")]) {
+    for (const stop of [evidenceButton(page), copyButton(page)]) {
+      await page.keyboard.press("Tab");
+      await expect(stop).toBeFocused();
+    }
+    for (const stop of [evidenceButton(page), againButton(page), option(page, "Office"), option(page, "15s")]) {
       await page.keyboard.press("Shift+Tab");
       await expect(stop).toBeFocused();
     }
@@ -697,14 +700,33 @@ test.describe("Copy result", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await expectedLine(page, "60s, Picky"));
   });
 
-  test("says so on the screen, also in a low window", async ({ page }) => {
-    await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
-    await page.setViewportSize({ width: 360, height: 400 });
-    await openTyping(page);
-    await finishRun(page);
-    await copyButton(page).click();
-    await expect(page.getByText("Copied.")).toBeInViewport({ ratio: 1 });
-  });
+  // In some of these, the message is next to the button, and in others it has its own row.
+  for (const [width, height] of [[320, 568], [350, 500], [360, 400], [480, 600], [560, 560], [568, 320], [600, 500], [639, 400], [640, 400], [874, 402]]) {
+    test(`says so on the screen at ${width}x${height}, also after it failed`, async ({ page }) => {
+      await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
+      await page.setViewportSize({ width, height });
+      await openTyping(page);
+      await finishRun(page);
+      const expectShown = async () => {
+        await copyButton(page).click();
+        await expect(page.getByText("Copied.")).toBeInViewport({ ratio: 1 });
+      };
+      await expectShown();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectShown();
+      await page.evaluate(() => {
+        const { writeText } = navigator.clipboard;
+        navigator.clipboard.writeText = () => {
+          navigator.clipboard.writeText = writeText;
+          return Promise.reject(new Error("blocked"));
+        };
+      });
+      await copyButton(page).click();
+      await expect(lineToCopy(page)).toBeFocused();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectShown();
+    });
+  }
 
   for (const { name, isMissing } of [{ name: "is blocked", isMissing: false }, { name: "is not there", isMissing: true }]) {
     for (const [width, height] of [[960, 536], [640, 536], [402, 874], [360, 640]]) {
@@ -829,7 +851,7 @@ test.describe("the line to copy after a run with mistakes", () => {
       await openLongest(page, width, height);
       await page.clock.runFor(800);
       await page.keyboard.press("Shift+Tab");
-      for (const button of [againButton(page), copyButton(page)]) {
+      for (const button of [againButton(page), evidenceButton(page), copyButton(page)]) {
         await page.keyboard.press("Tab");
         await expect(button).toBeFocused();
         expect(await cutOff(button)).toEqual({ above: 0, below: 0 });
@@ -837,7 +859,7 @@ test.describe("the line to copy after a run with mistakes", () => {
       await page.keyboard.press("Enter");
       await expect(lineToCopy(page)).toBeFocused();
       expect(await cutOff(lineToCopy(page))).toEqual({ above: 0, below: 0 });
-      for (const button of [copyButton(page), againButton(page)]) {
+      for (const button of [copyButton(page), evidenceButton(page), againButton(page)]) {
         await page.keyboard.press("Shift+Tab");
         await expect(button).toBeFocused();
         expect(await cutOff(button)).toEqual({ above: 0, below: 0 });
@@ -878,15 +900,10 @@ test.describe("for screen readers", () => {
     await page.goto(typingUrl);
     await page.keyboard.insertText(`${(await shownText(page)).slice(0, -1)}${wrong} `);
     await expectFinished(page);
-    const serious = async () => {
-      await stillness(page);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
-    };
-    expect(await serious()).toEqual([]);
+    expect(await seriousProblems(page)).toEqual([]);
     await copyButton(page).click();
     await expect(lineToCopy(page)).toBeFocused();
-    expect(await serious()).toEqual([]);
+    expect(await seriousProblems(page)).toEqual([]);
   });
 });
 

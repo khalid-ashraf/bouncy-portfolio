@@ -1,5 +1,7 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Frame, type Page } from "@playwright/test";
 import { work } from "../src/content/site";
+import { stillness } from "./helpers";
 
 export const typingUrl = work.projects.find(({ id }) => id === "typing")!.demo!;
 
@@ -78,6 +80,17 @@ export async function switchTab(page: Page) {
   await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
 }
 
+/** Hides the page or shows it again, as far as the game can tell. The focus stays where it is. */
+export const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+
+/** What the game saved under this name, or null. */
+export const saved = (page: Page, name: string) =>
+  page.evaluate((name) => JSON.parse(localStorage.getItem(`typing-test:${name}`) ?? "null"), name);
+
 /** The number that the pattern finds, or undefined if it is not shown. */
 function numberIn(text: string, find: RegExp) {
   const found = text.match(find)?.[1];
@@ -96,6 +109,7 @@ export async function numbers(page: Page) {
 
 export const verdict = (page: Page) => page.locator(".verdict");
 export const againButton = (page: Page) => page.getByRole("button", { name: "Appeal: try again" });
+export const evidenceButton = (page: Page) => page.getByRole("button", { name: "See the evidence" });
 export const copyButton = (page: Page) => page.getByRole("button", { name: "Copy result" });
 
 /** Only the results have a verdict. */
@@ -111,4 +125,30 @@ export async function results(page: Page) {
     best: numberIn(stats, /(\d+) (?:New )?best$/),
     length: numberIn(await page.locator(".chart").innerText(), /([\d.]+)s$/),
   };
+}
+
+/**
+ * Lists everything that is told to screen readers while the page is open, for `told`. Call it before
+ * opening the page. Moving to another screen starts new regions.
+ */
+export const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told });
+    const regionOf = (node: Node) =>
+      (node instanceof Element ? node : node.parentElement)?.closest('[role=status], [role=alert], [aria-live="polite"]');
+    new MutationObserver((changes) => {
+      const regions = new Set(changes.map(({ target }) => regionOf(target)));
+      for (const region of regions) if (region?.isConnected && region.textContent) told.push(region.textContent);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+
+/** What was told since the last time this was asked. */
+export const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told.splice(0));
+
+/** The serious problems that axe finds, once nothing moves. The clock of the page must run. */
+export async function seriousProblems(page: Page) {
+  await stillness(page);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
 }

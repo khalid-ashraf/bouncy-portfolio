@@ -1,20 +1,24 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { outsideRequests, stillness } from "./helpers";
 import {
   againButton,
   clickOutside,
   copyButton,
+  evidenceButton,
   expectFinished,
   field,
   fixTexts,
+  listen,
   openFramed,
   openTyping,
   option,
   restartButton,
   results,
+  saved,
+  seriousProblems,
   shownText,
   startNote,
+  told,
   typingUrl,
   verdict,
   wrong,
@@ -33,8 +37,6 @@ const message = (page: Page) => page.locator("footer p");
 const counter = (page: Page) => page.locator(".time");
 const typedText = (page: Page) => field(page).inputValue();
 const scrolled = (page: Page | Frame) => page.evaluate(() => window.scrollY);
-const saved = (page: Page, name: string) =>
-  page.evaluate((name) => JSON.parse(localStorage.getItem(`typing-test:${name}`) ?? "null"), name);
 
 /** The box of an element, which must be on the page. */
 const boxOf = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
@@ -57,12 +59,6 @@ const insert = (page: Page, text: string, replaced = 0) =>
 async function chooseNoClock(page: Page) {
   await option(page, "No clock").click();
   await expect(field(page)).toBeFocused();
-}
-
-async function seriousProblems(page: Page) {
-  await stillness(page);
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
 }
 
 test.describe("on-screen keyboards", () => {
@@ -322,7 +318,7 @@ test.describe("on a phone", () => {
       const before = await wholePage(page);
       for (const wait of [0, 400, 399]) {
         await page.clock.runFor(wait);
-        for (const control of [againButton(page), copyButton(page), option(page, "Picky"), option(page, "Office")]) {
+        for (const control of [againButton(page), copyButton(page), option(page, "Picky"), option(page, "Office"), evidenceButton(page)]) {
           await control.tap();
           await expect(againButton(page)).toBeFocused();
         }
@@ -711,20 +707,6 @@ test.describe("for screen readers", () => {
     expect((await page.locator("main").ariaSnapshot()).split(text)).toHaveLength(2);
   });
 
-  /** Lists everything that is told while the page is open. Moving to another screen starts new regions. */
-  const listen = (page: Page) =>
-    page.addInitScript(() => {
-      const told: string[] = [];
-      Object.assign(window, { told });
-      const isLive = (node: Node) =>
-        (node instanceof Element ? node : node.parentElement)?.closest('[role=status], [role=alert], [aria-live="polite"]');
-      new MutationObserver((changes) => {
-        const regions = new Set(changes.map(({ target }) => isLive(target)));
-        for (const region of regions) if (region?.isConnected && region.textContent) told.push(region.textContent);
-      }).observe(document, { subtree: true, childList: true, characterData: true });
-    });
-  const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told.splice(0));
-
   test("the start, a cancelled run and the result are told once, and no letters or seconds", async ({ page }) => {
     await listen(page);
     await openTyping(page);
@@ -1074,11 +1056,13 @@ test.describe("the controls", () => {
     await expectFinished(page);
     await page.clock.runFor(800);
     await expectRing(againButton(page));
-    await page.keyboard.press("Tab");
-    await expectRing(copyButton(page));
+    for (const button of [evidenceButton(page), copyButton(page)]) {
+      await page.keyboard.press("Tab");
+      await expectRing(button);
+    }
     await page.keyboard.press("Space");
     await expectRing(page.getByRole("textbox", { name: "Copy it by hand:" }));
-    for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
     await expect(field(page)).toBeFocused();
     await expect(message(page)).toHaveText(noClockHint);
@@ -1138,9 +1122,9 @@ test.describe("inside a page", () => {
     await page.clock.runFor(16_000);
     await expect(game.locator(".verdict")).toBeVisible();
     await expect(game.getByRole("button", { name: "Appeal: try again" })).toBeFocused();
-    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     await expect(button(page, "After")).toBeFocused();
-    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+Tab");
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+Tab");
     await expect(button(page, "Before")).toBeFocused();
   });
 

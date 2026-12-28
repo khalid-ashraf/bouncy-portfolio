@@ -14,6 +14,7 @@ import {
   restartButton,
   results,
   shownText,
+  startNote,
   switchTab,
   typingLetters,
   typingUrl,
@@ -95,7 +96,7 @@ test.describe("the first screen", () => {
     await expect(focusHint(page)).toBeHidden();
     await expect(option(page, "15s")).toBeChecked();
     await expect(option(page, "Office")).toBeChecked();
-    await expect(page.getByRole("radio")).toHaveCount(6);
+    await expect(page.getByRole("radio")).toHaveCount(7);
     expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
     await expect(page.locator(".cursor")).toHaveCSS("background-color", lime);
     await expect(page.locator(".cursor")).toHaveCSS("animation-name", "blink");
@@ -104,7 +105,7 @@ test.describe("the first screen", () => {
     // Nothing needs a click first.
     await typeStart(page, 1);
     await expect(typingLetters(page).first()).toHaveClass("right");
-    await expect(message(page)).toHaveText("");
+    await expect(message(page)).toHaveText(startNote);
     await expect(page.locator(".cursor")).toHaveCSS("animation-name", "none");
   });
 
@@ -844,7 +845,7 @@ test.describe("leaving", () => {
     await page.keyboard.press("Space");
     await expect(message(page)).toHaveText(cancelNote);
     await typeStart(page, 1);
-    await expect(message(page)).toHaveText("");
+    await expect(message(page)).toHaveText(startNote);
   });
 
   test("another tab during a run cancels it", { tag: "@timing" }, async ({ page }) => {
@@ -1340,6 +1341,7 @@ test.describe("on a touch screen", () => {
 
   test("taps on the text, the options and Restart work", async ({ page }) => {
     await openTyping(page);
+    await field(page).tap();
     const start = await typeStart(page, 5);
     await field(page).tap();
     expect(await typedText(page)).toBe(start);
@@ -1355,9 +1357,9 @@ test.describe("on a touch screen", () => {
     await typeStart(page, 5);
     await page.touchscreen.tap(3, 3);
     await expect(message(page)).toHaveText(cancelNote);
-    await expect(focusHint(page)).toBeVisible();
+    await expect(page.getByText("Tap here, then type.")).toBeVisible();
     await field(page).tap();
-    await expect(focusHint(page)).toBeHidden();
+    await expect(page.getByText("Tap here, then type.")).toBeHidden();
   });
 });
 

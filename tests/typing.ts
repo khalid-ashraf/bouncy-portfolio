@@ -35,6 +35,27 @@ export async function openTyping(page: Page, url = typingUrl) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
+/** Opens the typing test inside a taller page, between two buttons, with the clock stopped. */
+export async function openFramed(page: Page) {
+  await page.route("**/around.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body:
+        '<body style="height: 3000px"><button>Before</button>' +
+        `<iframe src="${typingUrl}" style="display: block; width: 960px; height: 536px"></iframe><button>After</button>`,
+    }),
+  );
+  await page.clock.install();
+  await page.goto("/around.html");
+  const game = page.frames()[1];
+  await game.locator(".text").waitFor();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  return game;
+}
+
+/** What screen readers hear at the first letter. Nobody sees it. */
+export const startNote = "Run started.";
+
 /** Clicks on the empty page, outside everything. */
 export const clickOutside = (page: Page) => page.mouse.click(3, 3);
 

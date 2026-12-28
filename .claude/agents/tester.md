@@ -32,6 +32,7 @@ If the diff reaches further than the brief suggests, say that a full test is nee
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
+- **Use the checking kit** in `tests/kit.ts` instead of writing your own way to start, open or measure the site. "Checking kit" in `portfolio-tasks.md` shows how.
 - **Do not wait in real time for JavaScript.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
 - Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.

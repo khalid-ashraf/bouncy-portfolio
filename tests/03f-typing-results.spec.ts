@@ -8,6 +8,7 @@ import {
   expectFinished,
   field,
   fixTexts,
+  openFramed,
   openTyping,
   option,
   passTheEnd,
@@ -621,22 +622,11 @@ test.describe("the focus", () => {
   });
 
   test("stays on the page around the game if the visitor is there", async ({ page }) => {
-    await page.route("**/around.html", (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: `<button>Outside</button><iframe src="${typingUrl}" style="width: 960px; height: 536px"></iframe>`,
-      }),
-    );
-    await page.clock.install();
-    await page.goto("/around.html");
-    const game = page.frames()[1];
-    const text = game.locator(".text");
-    await text.waitFor();
-    await page.clock.pauseAt(Date.now() + 60_000);
+    const game = await openFramed(page);
     await game.getByRole("textbox").click();
-    await page.keyboard.type((await text.textContent())!.slice(0, 5));
+    await page.keyboard.type((await game.locator(".text").textContent())!.slice(0, 5));
     await passTheEnd(page, game);
-    const outside = page.getByRole("button", { name: "Outside" });
+    const outside = page.getByRole("button", { name: "Before" });
     await outside.click();
     await expect(game.locator(".verdict")).toBeVisible();
     await expect(outside).toBeFocused();
@@ -755,11 +745,10 @@ test.describe("Copy result", () => {
           expect(await places()).toEqual(before);
         }
 
-        if (!isMissing) {
-          // The line comes back if copying fails again.
-          await copyButton(page).click();
-          await expect(line).toBeFocused();
-        }
+        // The line is ready again if copying fails a second time.
+        await copyButton(page).click();
+        await expect(line).toBeFocused();
+        expect(await page.evaluate(() => getSelection()!.toString())).toBe(await line.inputValue());
 
         // Also within the first 0.8 seconds.
         await page.keyboard.press("Control+c");
@@ -977,9 +966,13 @@ test.describe("the layout", () => {
       await page.setViewportSize({ width, height });
       await openTyping(page);
       await page.evaluate(() => document.fonts.ready);
+      // In a low window, the heading and the options are out of sight while the text has the focus.
+      const isLow = height < (width < 640 ? 521 : 479);
+      if (isLow) await clickOutside(page);
       const fixed = [page.locator("h1"), ...(await page.locator(".choices").all())];
       const before = await Promise.all(fixed.map(boxOf));
       const heightBefore = await page.evaluate(() => document.documentElement.scrollHeight);
+      if (isLow) await field(page).click();
       await finishWithMistake(page);
       for (const [i, place] of fixed.entries()) {
         const box = await boxOf(place);
@@ -1083,12 +1076,15 @@ test.describe("the layout", () => {
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 402, height: 874 } });
 
-  test("a tap works at once", async ({ page }) => {
+  test("a tap works after the first 0.8 seconds", async ({ page }) => {
     await openTyping(page);
+    await field(page).tap();
     await finishRun(page);
+    await page.clock.runFor(800);
     await againButton(page).tap();
     await expect(field(page)).toBeFocused();
     await finishRun(page);
+    await page.clock.runFor(800);
     await option(page, "30s").tap();
     await expect(option(page, "30s")).toBeChecked();
     await expect(field(page)).toBeFocused();

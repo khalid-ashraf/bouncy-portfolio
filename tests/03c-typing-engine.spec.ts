@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { countFrames, expectIdle } from "./helpers";
 import {
+  clickOutside,
   expectFinished,
+  field,
   fixTexts,
   numbers,
   openTyping,
@@ -161,8 +163,11 @@ test("typing never scrolls the page in a low window", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 330 });
   await page.goto(url);
   const text = await shownText(page);
+  // While the text has the focus, the heading and the options make room for it.
+  await clickOutside(page);
   const spare = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(spare, "the page is taller than the window").toBeGreaterThan(0);
+  await field(page).click();
 
   const start = text.slice(0, 200);
   await page.keyboard.type(start);
@@ -179,7 +184,13 @@ for (const { width, height } of [
     await page.goto(url);
     const restart = restartButton(page);
     const restarts = {
-      mouse: () => restart.click(),
+      mouse: async () => {
+        // Without the focus, everything shows, and Restart is further down.
+        await clickOutside(page);
+        await restart.scrollIntoViewIfNeeded();
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await restart.click();
+      },
       keyboard: async () => {
         await page.keyboard.press("Tab");
         await expect(restart).toBeFocused();
@@ -187,11 +198,10 @@ for (const { width, height } of [
       },
     };
     for (const name of ["Plain", "Office", "Picky"]) {
+      await clickOutside(page);
       await option(page, name).click();
       for (const [by, startAgain] of Object.entries(restarts)) {
         const before = await shownText(page);
-        await restart.scrollIntoViewIfNeeded();
-        expect(await page.evaluate(() => window.scrollY), "Restart is further down").toBeGreaterThan(0);
         await startAgain();
         await expect.poll(() => shownText(page)).not.toBe(before);
         await expect(typingLetters(page).first(), `${name}, by ${by}`).toBeInViewport({ ratio: 1 });

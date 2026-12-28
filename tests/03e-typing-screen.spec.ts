@@ -306,9 +306,9 @@ test.describe("the layout", () => {
         }
         return boxes;
       };
-      const first = await layout();
-      const expectSame = async (when: string) => {
-        (await layout()).forEach((box, i) => {
+      let first = await layout();
+      const expectSame = async (when: string, selectors = places) => {
+        (await layout(selectors)).forEach((box, i) => {
           for (const side of ["x", "y", "width", "height"] as const) {
             expect(Math.abs(box[side] - first[i][side]), `${when}: ${side} of ${i}`).toBeLessThanOrEqual(1);
           }
@@ -329,7 +329,9 @@ test.describe("the layout", () => {
       await expectFinished(page);
       // The results have their own tests in 03f.
       await againButton(page).click();
-      await expectSame("after the results");
+      await expectSame("after the results", places.slice(0, -1));
+      // There is a best run to race now, and Restart makes room for the switch next to it.
+      first = await layout();
       await typeStart(page, 1);
       await clickOutside(page);
       await expect(message(page)).toHaveText(cancelNote);

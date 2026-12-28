@@ -96,6 +96,7 @@ export async function numbers(page: Page) {
 
 export const verdict = (page: Page) => page.locator(".verdict");
 export const againButton = (page: Page) => page.getByRole("button", { name: "Appeal: try again" });
+export const evidenceButton = (page: Page) => page.getByRole("button", { name: "See the evidence" });
 export const copyButton = (page: Page) => page.getByRole("button", { name: "Copy result" });
 
 /** Only the results have a verdict. */

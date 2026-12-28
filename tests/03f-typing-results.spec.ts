@@ -5,6 +5,7 @@ import {
   againButton,
   clickOutside,
   copyButton,
+  evidenceButton,
   expectFinished,
   field,
   fixTexts,
@@ -517,7 +518,7 @@ test.describe("the first 0.8 seconds", () => {
       await openTyping(page);
       await finishRun(page);
       await page.clock.runFor(800);
-      await page.keyboard.press("Tab");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
       await expect(copyButton(page)).toBeFocused();
       const hold = async () => {
         for (let i = 0; i < 5; i++) await page.keyboard.down(key);
@@ -527,7 +528,7 @@ test.describe("the first 0.8 seconds", () => {
       await expect(page.getByText("Copied.")).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies.length)).toBe(1);
 
-      await page.keyboard.press("Shift+Tab");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
       await hold();
       await expect(field(page)).toBeFocused();
       await expect(field(page)).toHaveValue("");
@@ -581,9 +582,11 @@ test.describe("the focus", () => {
     await expect(againButton(page)).toHaveCSS("outline-width", "2px");
     await expect(page.getByRole("button", { name: "Restart" })).toHaveCount(0);
     await page.clock.runFor(800);
-    await page.keyboard.press("Tab");
-    await expect(copyButton(page)).toBeFocused();
-    for (const stop of [againButton(page), option(page, "Office"), option(page, "15s")]) {
+    for (const stop of [evidenceButton(page), copyButton(page)]) {
+      await page.keyboard.press("Tab");
+      await expect(stop).toBeFocused();
+    }
+    for (const stop of [evidenceButton(page), againButton(page), option(page, "Office"), option(page, "15s")]) {
       await page.keyboard.press("Shift+Tab");
       await expect(stop).toBeFocused();
     }
@@ -829,7 +832,7 @@ test.describe("the line to copy after a run with mistakes", () => {
       await openLongest(page, width, height);
       await page.clock.runFor(800);
       await page.keyboard.press("Shift+Tab");
-      for (const button of [againButton(page), copyButton(page)]) {
+      for (const button of [againButton(page), evidenceButton(page), copyButton(page)]) {
         await page.keyboard.press("Tab");
         await expect(button).toBeFocused();
         expect(await cutOff(button)).toEqual({ above: 0, below: 0 });
@@ -837,7 +840,7 @@ test.describe("the line to copy after a run with mistakes", () => {
       await page.keyboard.press("Enter");
       await expect(lineToCopy(page)).toBeFocused();
       expect(await cutOff(lineToCopy(page))).toEqual({ above: 0, below: 0 });
-      for (const button of [copyButton(page), againButton(page)]) {
+      for (const button of [copyButton(page), evidenceButton(page), againButton(page)]) {
         await page.keyboard.press("Shift+Tab");
         await expect(button).toBeFocused();
         expect(await cutOff(button)).toEqual({ above: 0, below: 0 });

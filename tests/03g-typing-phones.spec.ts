@@ -5,6 +5,7 @@ import {
   againButton,
   clickOutside,
   copyButton,
+  evidenceButton,
   expectFinished,
   field,
   fixTexts,
@@ -322,7 +323,7 @@ test.describe("on a phone", () => {
       const before = await wholePage(page);
       for (const wait of [0, 400, 399]) {
         await page.clock.runFor(wait);
-        for (const control of [againButton(page), copyButton(page), option(page, "Picky"), option(page, "Office")]) {
+        for (const control of [againButton(page), copyButton(page), option(page, "Picky"), option(page, "Office"), evidenceButton(page)]) {
           await control.tap();
           await expect(againButton(page)).toBeFocused();
         }
@@ -1074,11 +1075,13 @@ test.describe("the controls", () => {
     await expectFinished(page);
     await page.clock.runFor(800);
     await expectRing(againButton(page));
-    await page.keyboard.press("Tab");
-    await expectRing(copyButton(page));
+    for (const button of [evidenceButton(page), copyButton(page)]) {
+      await page.keyboard.press("Tab");
+      await expectRing(button);
+    }
     await page.keyboard.press("Space");
     await expectRing(page.getByRole("textbox", { name: "Copy it by hand:" }));
-    for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
     await expect(field(page)).toBeFocused();
     await expect(message(page)).toHaveText(noClockHint);
@@ -1138,9 +1141,9 @@ test.describe("inside a page", () => {
     await page.clock.runFor(16_000);
     await expect(game.locator(".verdict")).toBeVisible();
     await expect(game.getByRole("button", { name: "Appeal: try again" })).toBeFocused();
-    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     await expect(button(page, "After")).toBeFocused();
-    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+Tab");
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+Tab");
     await expect(button(page, "Before")).toBeFocused();
   });
 

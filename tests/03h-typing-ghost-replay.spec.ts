@@ -307,6 +307,11 @@ test.describe("the switch for the race", () => {
       const text = await shownText(page);
       await page.keyboard.type(text[0]);
       expect(await layout("the first key")).toEqual(before);
+      for (const isOn of [true, false]) {
+        await raceSwitch(page).click();
+        await expect(raceSwitch(page)).toBeChecked({ checked: isOn });
+        expect(await layout(isOn ? "switched on" : "switched off")).toEqual(before);
+      }
       await page.keyboard.insertText(text.slice(1, -1));
       await page.clock.runFor(2000);
       expect(await layout("with the speed")).toEqual(before);
@@ -505,6 +510,46 @@ test.describe("the ghost", () => {
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(ghost(page)).toHaveCSS("transition-duration", "0s");
+  });
+
+  test("never slides to its place when it is switched on again in the middle of a run", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 402, height: 874 });
+    await openWithBest(page);
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.dataset.glides = "0";
+      document.addEventListener("transitionrun", ({ target }) => {
+        if ((target as Element).matches(".ghost")) root.dataset.glides = String(Number(root.dataset.glides) + 1);
+      });
+    });
+    const glides = () => page.locator("html").getAttribute("data-glides");
+    await page.keyboard.type((await shownText(page))[0]);
+    const rows = new Set<number>();
+    let passed = 0;
+    const wait = async (time: number) => {
+      await page.clock.runFor(time);
+      passed += time;
+    };
+    // Off for less than a letter, for a few letters in the same row, and into another row.
+    for (const [before, off] of [[500, 100], [400, 1000], [2000, 100], [900, 600], [1000, 2500], [100, 100]]) {
+      await wait(before);
+      await stillness(page);
+      await raceSwitch(page).click();
+      await wait(off);
+      const glidesBefore = await glides();
+      await raceSwitch(page).click();
+      await expect(ghost(page)).toHaveCount(1);
+      expect(await ghostPlace(page), `at once, after ${passed}ms`).toBe(Math.floor(passed / 200) + 1);
+      await stillness(page);
+      expect(await glides(), `after ${passed}ms`).toBe(glidesBefore);
+      rows.add(Math.round((await boxOf(ghost(page))).y));
+    }
+    expect(rows.size, "in more than one row").toBeGreaterThan(1);
+    // After that, it glides again.
+    const glidesBefore = await glides();
+    await wait(200);
+    await expect.poll(glides).not.toBe(glidesBefore);
   });
 
   test("disappears when the best run is done with its text", async ({ page }) => {
@@ -1186,6 +1231,28 @@ test.describe("the replay", () => {
       await page.keyboard.press("Enter");
       await expect(evidenceButton(page)).toBeFocused();
       await expect(evidenceButton(page)).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const [width, height] of [[1024, 400], [874, 402], [402, 400], [360, 330]]) {
+    test(`at ${width}x${height}, the first click on the button counts, also from the options`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTyping(page);
+      await play(page, evenly(await shownText(page), 40, 100));
+      for (const [wait, note] of [[1000, playing], [15_000, over]] as const) {
+        await openReplay(page);
+        await page.clock.runFor(wait);
+        await expect(message(page)).toHaveText(note);
+        await page.keyboard.press("Shift+Tab");
+        await expect(option(page, "Office")).toBeFocused();
+        await backButton(page).hover();
+        const before = await boxOf(backButton(page));
+        await page.mouse.down();
+        expect(await boxOf(backButton(page)), "it stays under the mouse").toEqual(before);
+        await page.mouse.up();
+        await expect(verdict(page)).toBeVisible();
+        await expect(evidenceButton(page)).toBeFocused();
+      }
     });
   }
 

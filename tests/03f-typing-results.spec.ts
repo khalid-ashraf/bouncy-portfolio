@@ -700,14 +700,33 @@ test.describe("Copy result", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await expectedLine(page, "60s, Picky"));
   });
 
-  test("says so on the screen, also in a low window", async ({ page }) => {
-    await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
-    await page.setViewportSize({ width: 360, height: 400 });
-    await openTyping(page);
-    await finishRun(page);
-    await copyButton(page).click();
-    await expect(page.getByText("Copied.")).toBeInViewport({ ratio: 1 });
-  });
+  // In some of these, the message is next to the button, and in others it has its own row.
+  for (const [width, height] of [[320, 568], [350, 500], [360, 400], [480, 600], [560, 560], [568, 320], [600, 500], [639, 400], [640, 400], [874, 402]]) {
+    test(`says so on the screen at ${width}x${height}, also after it failed`, async ({ page }) => {
+      await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
+      await page.setViewportSize({ width, height });
+      await openTyping(page);
+      await finishRun(page);
+      const expectShown = async () => {
+        await copyButton(page).click();
+        await expect(page.getByText("Copied.")).toBeInViewport({ ratio: 1 });
+      };
+      await expectShown();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectShown();
+      await page.evaluate(() => {
+        const { writeText } = navigator.clipboard;
+        navigator.clipboard.writeText = () => {
+          navigator.clipboard.writeText = writeText;
+          return Promise.reject(new Error("blocked"));
+        };
+      });
+      await copyButton(page).click();
+      await expect(lineToCopy(page)).toBeFocused();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectShown();
+    });
+  }
 
   for (const { name, isMissing } of [{ name: "is blocked", isMissing: false }, { name: "is not there", isMissing: true }]) {
     for (const [width, height] of [[960, 536], [640, 536], [402, 874], [360, 640]]) {

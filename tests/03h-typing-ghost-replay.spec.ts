@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { countFrames, expectIdle, stillness } from "./helpers";
 import {
@@ -9,12 +8,17 @@ import {
   expectFinished,
   field,
   fixTexts,
+  listen,
   openFramed,
   openTyping,
   option,
   restartButton,
   results,
+  saved,
+  seriousProblems,
+  setHidden,
   shownText,
+  told,
   typingUrl,
   verdict,
   wrong,
@@ -32,8 +36,6 @@ const backButton = (page: Page) => page.getByRole("button", { name: "Back to res
 const screen = (page: Page, part = "") => page.locator(`.screen:not([hidden]) ${part}`);
 const message = (page: Page) => screen(page, "footer p");
 
-const saved = (page: Page, name: string) =>
-  page.evaluate((name) => JSON.parse(localStorage.getItem(`typing-test:${name}`) ?? "null"), name);
 const save = (page: Page, name: string, value: string) =>
   page.evaluate(([name, value]) => localStorage.setItem(`typing-test:${name}`, value), [name, value]);
 
@@ -124,25 +126,6 @@ async function openWithBest(page: Page, { letters = 60, wait = 200 } = {}) {
   await play(page, evenly(await shownText(page), letters, wait));
   await againButton(page).click();
   await expect(raceSwitch(page)).toBeVisible();
-}
-
-/** Everything that is told while the page is open. */
-const listen = (page: Page) =>
-  page.addInitScript(() => {
-    const told: string[] = [];
-    Object.assign(window, { told });
-    const regionOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest("[role=status]");
-    new MutationObserver((changes) => {
-      const regions = new Set(changes.map(({ target }) => regionOf(target)));
-      for (const region of regions) if (region?.isConnected && region.textContent) told.push(region.textContent);
-    }).observe(document, { subtree: true, childList: true, characterData: true });
-  });
-const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told.splice(0));
-
-async function seriousProblems(page: Page) {
-  await stillness(page);
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
 }
 
 const boxOf = async (place: Locator) => (await place.boundingBox())!;
@@ -1063,19 +1046,14 @@ test.describe("the replay", () => {
     await page.clock.runFor(2350);
     const typed = screen(page, ".right, .wrong");
     const cursor = async () => (await shownRun(page)).cursor;
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((hidden) => {
-        Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }, hidden);
     // Becoming visible without having been hidden changes nothing.
-    await setHidden(false);
+    await setHidden(page, false);
     const [count, place] = [await typed.count(), await cursor()];
     for (const wait of [500, 60_000]) {
-      await setHidden(true);
+      await setHidden(page, true);
       await page.clock.runFor(wait);
       expect(await cursor()).toBe(place);
-      await setHidden(false);
+      await setHidden(page, false);
     }
     await page.clock.runFor(49);
     expect(await typed.count()).toBe(count);
@@ -1086,8 +1064,8 @@ test.describe("the replay", () => {
     await expect(message(page)).toHaveText(playing);
     await page.clock.runFor(1);
     await expect(message(page)).toHaveText(over);
-    await setHidden(true);
-    await setHidden(false);
+    await setHidden(page, true);
+    await setHidden(page, false);
     await page.clock.runFor(100);
     await expect(message(page)).toHaveText(over);
   });

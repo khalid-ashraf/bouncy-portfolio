@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
 import {
@@ -14,6 +13,7 @@ import {
   option,
   passTheEnd,
   results,
+  seriousProblems,
   shownText,
   switchTab,
   typingUrl,
@@ -881,15 +881,10 @@ test.describe("for screen readers", () => {
     await page.goto(typingUrl);
     await page.keyboard.insertText(`${(await shownText(page)).slice(0, -1)}${wrong} `);
     await expectFinished(page);
-    const serious = async () => {
-      await stillness(page);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id }) => id);
-    };
-    expect(await serious()).toEqual([]);
+    expect(await seriousProblems(page)).toEqual([]);
     await copyButton(page).click();
     await expect(lineToCopy(page)).toBeFocused();
-    expect(await serious()).toEqual([]);
+    expect(await seriousProblems(page)).toEqual([]);
   });
 });
 

@@ -153,6 +153,27 @@ test.describe("on-screen keyboards", () => {
     await expect.poll(selection).toEqual([end + 1, end + 1]);
   });
 
+  // Android sends a key press for every change, but does not say which key it was.
+  for (const press of [{ key: "Unidentified", keyCode: 229 }, { key: "Unidentified", keyCode: 0 }, { key: "Process", keyCode: 229 }]) {
+    for (const type of ["keydown", "keyup"]) {
+      test(`a word is replaced where it stands after a ${type} of ${press.key} (${press.keyCode})`, async ({ page }) => {
+        const [first, second] = (await shownText(page)).split(" ");
+        const slip = second.slice(0, -1) + wrong;
+        await insert(page, `${first} ${slip}`);
+        await field(page).evaluate(
+          (el: HTMLInputElement, { length, type, press, second }) => {
+            el.setSelectionRange(el.value.length - length, el.value.length);
+            el.dispatchEvent(new KeyboardEvent(type, { ...press, bubbles: true, cancelable: true }));
+            document.execCommand("insertText", false, second);
+          },
+          { length: slip.length, type, press, second },
+        );
+        expect(await typedText(page)).toBe(`${first} ${second}`);
+        await expect(page.locator(".wrong")).toHaveCount(0);
+      });
+    }
+  }
+
   test("a full stop from two spaces counts as that full stop", async ({ page }) => {
     const text = await shownText(page);
     const sentence = text.slice(0, text.indexOf(". "));
@@ -379,33 +400,44 @@ test.describe("in a low window", () => {
 
   /** Everything that must stay on the screen, and may not move. */
   const parts = [".time", ".box", ".rows", "footer button"];
+  const allParts = ["h1", ".best", ".options", ...parts];
   const places = async (page: Page) => Promise.all(parts.map((part) => boxOf(page, part)));
 
-  async function expectInSight(page: Page, height: number, top = 0) {
+  /**
+   * Waits until the parts are between the top and the bottom of the area that can be seen, with the
+   * letter to type next. A new size of the window reaches the page a moment later than the test.
+   */
+  async function expectInSight(page: Page, height: number, { top = 0, all = parts } = {}) {
+    const problems = () =>
+      page.evaluate(
+        ({ all, top, bottom, size }) => {
+          const problems: string[] = [];
+          if (innerWidth !== size.width || innerHeight !== size.height) problems.push("the window has its old size");
+          const boxOf = (name: string) => document.querySelector(name)!.getBoundingClientRect();
+          for (const name of all) {
+            const box = boxOf(name);
+            if (box.top < top || box.bottom > bottom) problems.push(`${name} is from ${box.top} to ${box.bottom}px`);
+            if (box.left < 0 || box.right > innerWidth) problems.push(`${name} is cut off at a side`);
+          }
+          // The letter to type next is in one of the rows that can be seen, with the cursor before it.
+          const typed = document.querySelector<HTMLInputElement>(".field")!.value.split(" ");
+          const letters = document.querySelectorAll(".text .word")[typed.length - 1].children;
+          const letter = letters[Math.min(typed.at(-1)!.length, letters.length - 1)].getBoundingClientRect();
+          const [cursor, rows] = [boxOf(".cursor"), boxOf(".rows")];
+          if (letter.top < rows.top - 1 || letter.bottom > rows.bottom + 1) problems.push("the letter is out of sight");
+          const distance = (cursor.top + cursor.bottom) / 2 - (letter.top + letter.bottom) / 2;
+          if (Math.abs(distance) > 3) problems.push(`the cursor is ${distance}px from the letter`);
+
+          const { scrollWidth, scrollHeight } = document.documentElement;
+          if (scrollY !== 0) problems.push(`scrolled to ${scrollY}px`);
+          if (scrollHeight !== innerHeight || scrollWidth !== innerWidth) problems.push("something to scroll");
+          return problems;
+        },
+        { all, top, bottom: top + height, size: page.viewportSize()! },
+      );
+    await expect.poll(problems).toEqual([]);
     await stillness(page);
-    const { width } = page.viewportSize()!;
-    for (const [i, box] of (await places(page)).entries()) {
-      expect(box.y, `top of ${parts[i]}`).toBeGreaterThanOrEqual(top);
-      expect(box.y + box.height, `bottom of ${parts[i]}`).toBeLessThanOrEqual(top + height);
-      expect(box.x, `left of ${parts[i]}`).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, `right of ${parts[i]}`).toBeLessThanOrEqual(width);
-    }
-    // The letter to type next is in one of the rows that can be seen, with the cursor before it.
-    // After a change of the size, this takes a moment.
-    const place = () =>
-      page.evaluate(() => {
-        const typed = document.querySelector<HTMLInputElement>(".field")!.value.split(" ");
-        const letters = document.querySelectorAll(".text .word")[typed.length - 1].children;
-        const letter = letters[Math.min(typed.at(-1)!.length, letters.length - 1)].getBoundingClientRect();
-        const [cursor, rows] = [".cursor", ".rows"].map((name) => document.querySelector(name)!.getBoundingClientRect());
-        if (letter.top < rows.top - 1 || letter.bottom > rows.bottom + 1) return "out of sight";
-        const distance = (cursor.top + cursor.bottom) / 2 - (letter.top + letter.bottom) / 2;
-        return Math.abs(distance) <= 3 ? "at the cursor" : `${distance}px from the cursor`;
-      });
-    await expect.poll(place, "the letter to type next").toBe("at the cursor");
-    expect(await scrolled(page)).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), "nothing to scroll").toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "sideways").toBe(0);
+    expect(await problems(), "after every movement").toEqual([]);
   }
 
   for (const { width, height, rows } of [
@@ -471,7 +503,7 @@ test.describe("in a low window", () => {
       await page.setViewportSize({ width, height: fits });
       await openTyping(page);
       await field(page).tap();
-      for (const place of ["h1", ".best", ".options", ".time", ".box", "footer button"]) {
+      for (const place of allParts) {
         await expect(page.locator(place)).toBeInViewport({ ratio: 1 });
       }
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(fits);
@@ -519,7 +551,7 @@ test.describe("in a low window", () => {
       if (height === 874) await expect(page.locator("h1")).toBeInViewport({ ratio: 1 });
       else await expect(page.locator("h1")).not.toBeInViewport();
     }
-    await expect(message(page)).toHaveText(startNote);
+    await expect(message(page)).toHaveText("");
     await page.keyboard.type(text.slice(40, 50));
     expect(await typedText(page)).toBe(text.slice(0, 50));
   });
@@ -552,16 +584,60 @@ test.describe("in a low window", () => {
       await page.keyboard.type(text.slice(0, 80));
       await expectInSight(page, 420);
       await setArea({ offsetTop: 210.5 }, "scroll");
-      await expectInSight(page, 420, 210);
+      await expectInSight(page, 420, { top: 210 });
       await setArea({ height: 379.5 });
-      await expectInSight(page, 380, 210);
+      await expectInSight(page, 380, { top: 210 });
 
       // Closing the keyboard brings everything back, and the run goes on.
       await setArea({ height: 874, offsetTop: 0 });
       await expect(page.locator("h1")).toBeInViewport({ ratio: 1 });
       expect(await typedText(page)).toBe(text.slice(0, 80));
-      await expect(message(page)).toHaveText(startNote);
+      await expect(message(page)).toHaveText("");
     });
+
+    // From the lowest height with room for everything to almost the whole page.
+    for (const { width, height, visible } of [
+      { width: 320, height: 568, visible: [521, 540] },
+      { width: 402, height: 874, visible: [521, 540, 600.5, 800] },
+      { width: 440, height: 956, visible: [530] },
+      { width: 640, height: 900, visible: [479, 600] },
+      { width: 820, height: 1106, visible: [726] },
+      { width: 1180, height: 746, visible: [479, 500] },
+    ]) {
+      test(`at ${width}x${height}, everything stays above a keyboard that leaves room for it`, async ({ page }) => {
+        const setArea = await fakeVisibleArea(page);
+        await page.setViewportSize({ width, height });
+        await openTyping(page);
+        await page.evaluate(() => document.fonts.ready);
+        await field(page).tap();
+        await expectInSight(page, height, { all: allParts });
+        const before = await places(page);
+        const text = await shownText(page);
+        let typed = 0;
+        for (const area of visible) {
+          // The browser can also push the page up, as far as the bottom of the page.
+          for (const top of [0, (height - area) / 2, height - area]) {
+            await setArea({ height: area, offsetTop: top });
+            await expectInSight(page, area, { top, all: allParts });
+            const open = await places(page);
+            await page.keyboard.type(text.slice(typed, (typed += 5)));
+            await expectInSight(page, area, { top, all: allParts });
+            expect(await places(page), "typing moves nothing").toEqual(open);
+          }
+        }
+        // Closing the keyboard brings everything back to its place, and the run goes on.
+        await setArea({ height, offsetTop: 0 });
+        await expectInSight(page, height, { all: allParts });
+        expect(await places(page)).toEqual(before);
+        expect(await typedText(page)).toBe(text.slice(0, typed));
+
+        // The results do not need the room above the keyboard, which closes.
+        await setArea({ height: visible[0], offsetTop: height - visible[0] });
+        await page.clock.runFor(15_000);
+        await expectFinished(page);
+        await expect(page.locator("main")).toHaveCSS("margin-top", "0px");
+      });
+    }
 
     test("zooming in with two fingers does not count as a low window", async ({ page }) => {
       const setArea = await fakeVisibleArea(page);
@@ -689,6 +765,37 @@ test.describe("for screen readers", () => {
     expect(await told(page)).toEqual([]);
   });
 
+  test("the start of a run is told only once, also when the last word becomes too short again", async ({ page }) => {
+    await listen(page);
+    await openTyping(page);
+    await chooseNoClock(page);
+    const text = await shownText(page);
+    // The word before the last one is wrong too, so Backspace can go back into it.
+    const last = text.split(" ").at(-1)!;
+    const typed = `${text.slice(0, -last.length - 2)}${wrong} ${last.slice(0, -1)}`;
+    await told(page);
+    await page.keyboard.type(typed[0]);
+    expect(await told(page)).toEqual([startNote]);
+    await page.keyboard.insertText(typed.slice(1));
+    expect(await told(page)).toEqual([]);
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.type(wrong);
+      expect(await told(page)).toEqual([fixHint]);
+      await page.keyboard.press("Backspace");
+      expect(await told(page), "after Backspace").toEqual([]);
+    }
+    for (let i = 0; i < last.length; i++) await page.keyboard.press("Backspace");
+    expect(await typedText(page), "back in the word before").toBe(typed.slice(0, -last.length));
+    await page.keyboard.type(` ${last.slice(0, 1)}`);
+    expect(await told(page)).toEqual([]);
+
+    // The next run is a new start.
+    await restartButton(page).click();
+    await told(page);
+    await page.keyboard.type((await shownText(page))[0]);
+    expect(await told(page)).toEqual([startNote]);
+  });
+
   test("the note about the start is on no screen", async ({ page }) => {
     await openTyping(page);
     await page.keyboard.type("a");
@@ -719,7 +826,7 @@ test.describe("No clock", () => {
     await expect(verdict(page)).toHaveCount(0);
     await page.keyboard.insertText(text.slice(seven.length + 1, -1));
     await page.clock.runFor(1_800_000);
-    await expect(message(page)).toHaveText(startNote);
+    await expect(message(page)).toHaveText("");
     await page.keyboard.type(text.at(-1)!);
     await expectFinished(page);
     const wpm = Math.round(text.length / 5 / 90);
@@ -739,13 +846,13 @@ test.describe("No clock", () => {
     await page.clock.runFor(30_000);
 
     await page.keyboard.type(last.slice(0, -1));
-    await expect(message(page), "too short").toHaveText(startNote);
+    await expect(message(page), "too short").toHaveText("");
     await page.keyboard.type(wrong);
     await expect(message(page), "as long, but wrong").toHaveText(fixHint);
     await page.keyboard.type(wrong);
     await expect(message(page), "longer").toHaveText(fixHint);
     for (let i = 0; i < 2; i++) await page.keyboard.press("Backspace");
-    await expect(message(page), "too short again").toHaveText(startNote);
+    await expect(message(page), "too short again").toHaveText("");
     await page.keyboard.type(wrong);
     await page.keyboard.press("Space");
     await expectFinished(page);
@@ -991,6 +1098,19 @@ test.describe("the controls", () => {
       expect(chosen).not.toBe(await colourOf(".choices input:not(:checked)", "backgroundColor"));
       expect(chosen).not.toBe(ground);
       expect(await colourOf(".choices input:checked + span", "color")).not.toBe(chosen);
+
+      // The ring of the chosen option has the colour of the theme, as every other ring.
+      const ring = () => page.evaluate(() => getComputedStyle(document.activeElement!).outlineColor);
+      await page.keyboard.press("Tab");
+      await expect(restartButton(page)).toBeFocused();
+      const ringOfRestart = await ring();
+      expect(ringOfRestart).not.toBe(ground);
+      for (const name of ["Office", "15s"]) {
+        for (let i = 0; i < (name === "Office" ? 2 : 1); i++) await page.keyboard.press("Shift+Tab");
+        await expect(option(page, name)).toBeFocused();
+        await expect(option(page, name)).toHaveCSS("outline-style", "solid");
+        expect(await ring(), `the ring of ${name}`).toBe(ringOfRestart);
+      }
     });
   }
 });
@@ -1153,6 +1273,32 @@ test.describe("in real time", { tag: "@timing" }, () => {
     await againButton(page).tap();
     await expect(field(page)).toBeFocused();
     expect(await scrolled(page)).toBe(0);
+  });
+
+  test("a change of the window never shows the old layout, not even for one frame", async ({ page }) => {
+    await page.goto(typingUrl);
+    await field(page).tap();
+    await page.evaluate(() => {
+      const frames: { size: string; isRight: boolean }[] = [];
+      Object.assign(window, { frames });
+      const boxOf = (name: string) => document.querySelector(name)!.getBoundingClientRect();
+      const look = () => {
+        const isRight = boxOf(".time").top >= 0 && [".box", "footer button"].every((name) => boxOf(name).bottom <= innerHeight);
+        frames.push({ size: `${innerWidth}x${innerHeight}`, isRight });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    type Frames = { frames: { size: string; isRight: boolean }[] };
+    for (let i = 0; i < 3; i++) {
+      for (const [width, height] of [[402, 874], [402, 480], [874, 402], [874, 150], [402, 480]]) {
+        await page.setViewportSize({ width, height });
+        const lastSize = () => page.evaluate(() => (window as unknown as Frames).frames.at(-1)?.size);
+        await expect.poll(lastSize).toBe(`${width}x${height}`);
+      }
+    }
+    const wrongFrames = await page.evaluate(() => (window as unknown as Frames).frames.filter(({ isRight }) => !isRight));
+    expect(wrongFrames).toEqual([]);
   });
 
   for (const [what, end] of [["Space after a wrong last word", wrong], ["the last letter", ""]] as const) {

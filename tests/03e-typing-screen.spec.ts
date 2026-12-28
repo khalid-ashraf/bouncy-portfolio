@@ -14,7 +14,6 @@ import {
   restartButton,
   results,
   shownText,
-  startNote,
   switchTab,
   typingLetters,
   typingUrl,
@@ -105,7 +104,7 @@ test.describe("the first screen", () => {
     // Nothing needs a click first.
     await typeStart(page, 1);
     await expect(typingLetters(page).first()).toHaveClass("right");
-    await expect(message(page)).toHaveText(startNote);
+    await expect(message(page)).toHaveText("");
     await expect(page.locator(".cursor")).toHaveCSS("animation-name", "none");
   });
 
@@ -845,7 +844,7 @@ test.describe("leaving", () => {
     await page.keyboard.press("Space");
     await expect(message(page)).toHaveText(cancelNote);
     await typeStart(page, 1);
-    await expect(message(page)).toHaveText(startNote);
+    await expect(message(page)).toHaveText("");
   });
 
   test("another tab during a run cancels it", { tag: "@timing" }, async ({ page }) => {

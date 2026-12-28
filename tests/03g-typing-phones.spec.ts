@@ -192,9 +192,9 @@ test.describe("on-screen keyboards", () => {
   });
 
   test.describe("a word that is being composed", () => {
-    const compose = async (page: Page, text: string, cursor = text.length) => {
+    const compose = async (page: Page, text: string) => {
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Input.imeSetComposition", { text, selectionStart: cursor, selectionEnd: cursor });
+      await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
       await cdp.detach();
     };
 
@@ -212,15 +212,26 @@ test.describe("on-screen keyboards", () => {
       await expect(page.locator(".wrong")).toHaveCount(0);
     });
 
-    // Moving the cursor or writing to the field would end the composition. The keyboard would then
-    // start again with the whole word, and it would stand there twice.
-    test("is not disturbed when its cursor is not at the end", async ({ page }) => {
-      const [first] = (await shownText(page)).split(" ");
-      await insert(page, `${first} `);
-      await compose(page, "abcd", 2);
+    // On a phone, moving the cursor or writing to the field ends the composition. The keyboard then
+    // starts again with the whole word, and it stands there twice.
+    test("is not disturbed when it is not the last one", async ({ page }) => {
+      await insert(page, `${wrong}${wrong} yy`);
+      const cdp = await page.context().newCDPSession(page);
+      // A tap on the first word, and then the keyboard works on that one.
+      await field(page).evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 2));
+      const cursor = { selectionStart: 2, selectionEnd: 2 };
+      await cdp.send("Input.imeSetComposition", { text: "ab", ...cursor, replacementStart: 0, replacementEnd: 2 });
+      expect(await typedText(page)).toBe("ab yy");
       await page.clock.runFor(1000);
-      await compose(page, "abcde", 5);
-      expect(await typedText(page)).toBe(`${first} abcde`);
+      expect(await field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+      await compose(page, "abc");
+      expect(await typedText(page)).toBe("abc yy");
+
+      // After it, the cursor goes back to the end.
+      await cdp.send("Input.insertText", { text: "abc" });
+      await page.clock.runFor(200);
+      await insert(page, "z");
+      expect(await typedText(page)).toBe("abc yyz");
     });
 
     test("is not disturbed by something that does not count", async ({ page }) => {

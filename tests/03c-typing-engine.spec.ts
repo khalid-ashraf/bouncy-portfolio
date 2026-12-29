@@ -182,6 +182,8 @@ for (const { width, height } of [
   test(`after a restart at ${width}px wide, the new text starts on the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(url);
+    // On a slow computer, the game may take the focus only after the first click, and hide the options.
+    await expect(field(page)).toBeFocused();
     const restart = restartButton(page);
     const restarts = {
       mouse: async () => {

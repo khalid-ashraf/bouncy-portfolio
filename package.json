@@ -12,6 +12,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "build:demos": "node scripts/build-demos.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
     "test": "playwright test",
     "test:all": "playwright test --config playwright.parallel.config.ts && playwright test --grep @timing",
     "verify": "node scripts/verify.mjs"

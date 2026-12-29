@@ -11,7 +11,7 @@ import { work } from "../src/content/site.ts";
 import { autoplay, openDino } from "../tests/dino.ts";
 import { drawnFonts } from "../tests/helpers.ts";
 import { settled } from "../tests/kit.ts";
-import { field, fixTexts, openTyping, shownText, typingUrl, wrong } from "../tests/typing.ts";
+import { field, fixTexts, openTyping, shownText, wrong } from "../tests/typing.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const demosRoot = join(root, "public");
@@ -135,7 +135,8 @@ try {
     servers.push(server);
     urls.set(folder, server.url);
   }
-  browser = await chromium.launch({ channel: "chrome" });
+  // Without this flag, small text in the pictures gets coloured edges.
+  browser = await chromium.launch({ channel: "chrome", args: ["--disable-lcd-text"] });
   const images = await Promise.all(pictures.map((picture) => take(browser, urls, picture)));
   // Saved only when all are there, so that a failure does not leave a mix of old and new pictures.
   mkdirSync(outDir, { recursive: true });

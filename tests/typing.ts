@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Frame, type Page } from "@playwright/test";
-import { work } from "../src/content/site";
-import { stillness } from "./helpers";
+import { work } from "../src/content/site.ts";
+import { stillness } from "./helpers.ts";
 
 export const typingUrl = work.projects.find(({ id }) => id === "typing")!.demo!;
 

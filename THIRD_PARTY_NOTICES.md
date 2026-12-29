@@ -1,6 +1,6 @@
 # Third-party notices
 
-This site uses or adapts the work below. Each section has the full licence text.
+This site uses or adapts the work below. Each section has the full licence text or a link to it.
 
 Technology logos are trademarks of their owners. They are used only to name the tools.
 
@@ -188,6 +188,12 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## Gaming Desktop PC
+
+This 3D model is the computer in the picture `src/assets/projects/portfolio-3d.png`.
+
+This work is based on "Gaming Desktop PC" (https://sketchfab.com/3d-models/gaming-desktop-pc-d1d8282c9916438091f11aeb28787b66) by Yolala1232 (https://sketchfab.com/Yolala1232) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
 ## Simple Icons
 

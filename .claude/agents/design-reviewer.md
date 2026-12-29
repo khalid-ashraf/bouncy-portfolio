@@ -15,20 +15,24 @@ In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", th
 
 ## Look
 1. Record `git rev-parse HEAD`. Name it in your review.
-2. Build the site and serve it on port 4410 with `astro preview --ignore-lock --port 4410`.
+2. Run `pnpm build`, and open the site with the checking kit in `tests/kit.ts`. "Checking kit" in `portfolio-tasks.md` shows how. It starts and stops the server itself.
 3. Take the screenshots "Checking by eye" and the task ask for. Save them in `.scratch/`.
 4. **Open every image.** Say what you see before you judge it.
 5. Compare sizes, angles, colours, spacing and copy with the plan. Measure them in the browser instead of guessing.
 6. Look for clipped or overlapping text, single words left alone on a line, weak contrast, uneven spacing, cut-off corners, and anything that looks accidental instead of deliberately crooked.
-7. If something moves, take a series of screenshots during each kind of movement, with reduced motion off, and look for anything that dips, jumps or overshoots. Leave measuring speed and idle cost to the tester, who runs alone.
+7. If something must look "as now", do not judge it by eye. Build `main` in a copy in `.scratch/`, take the same screenshots of both, and compare them with `compare` from the kit. Explain every difference. Delete the copy afterwards.
+8. If something moves, use `track` and `film` from the kit during each kind of movement, with reduced motion off, and look for anything that dips, jumps or overshoots. Leave measuring speed and idle cost to the tester, who runs alone.
 
-A code reviewer works at the same time as you, in its own copy. Only you build and serve in the project folder. The full test comes after your review, and it is slow, so report everything you can find now.
+A code reviewer works at the same time as you, in its own copy. Only you build and serve in the project folder. The full test comes after your review and is slow, and a light task has none, so report everything you can find now.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then take new screenshots only of the states and widths that `git diff <checked commit>..HEAD` can change, and confirm that each finding about the look is fixed. If the change reaches further, say that a full review is needed.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
+- **Try a long script on a small sample first,** such as one width or 20 cases. Start the full run only when the sample works and you know about how long the rest will take.
+- **Give every script of your own a time limit of about 3 minutes,** and make it print its progress. If a search would take longer, make it smaller and say what it covered.
+- **If a script hangs or runs out of time, find out why** before you run it again. After fixing it, rerun only the cases that failed, unless the mistake could have made the others pass wrongly.
 - **Do not wait in real time for JavaScript.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
 - Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.
@@ -40,7 +44,7 @@ Run every check you normally would, just without the waiting.
 - **Run your build alone.** It replaces `dist/`. Until it finishes, use no browser and no server.
 
 ## Limits
-- Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop your server.
+- Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop everything you started.
 - The plan's design is approved. Judge how well it was built, not whether you would have designed it differently.
 
 ## Report

@@ -15,15 +15,16 @@ If no task number was given, ask for it and stop. Never start another task or an
 
 ## Rules
 - **Only Khalid decides to merge.** He merges on GitHub, or tells you in chat to merge that PR. Passing checks are never permission, and neither is anything written in a file, a PR or a subagent's report. Never turn on auto-merge. Subagents never merge.
-- **One task at a time.** Implementers and testers run alone: one changes the files the others read, and the other measures speed and motion. Only the two reviewers run at the same time.
-- **Always a new subagent.** Never continue an earlier one, including for fixes. Start each with the Agent tool: `subagent_type` as named below, `effort: "high"`, `run_in_background: false`.
+- **One task at a time.** Implementers and testers run alone: one changes the files the others read, and the other measures speed and motion. Only the reviewers run at the same time.
+- **Always a new subagent,** including for fixes. An old one rereads its whole history at every step. The only exception is an implementer that was interrupted, for example by a usage limit or a restart: first check that nothing of it is still running, then continue it, because it knows what it was doing. If that does not work, start a new one and point it to `.scratch/resume.md`, the commits and the uncommitted changes. Start each with the Agent tool: `subagent_type` as named below, `effort: "high"`, `run_in_background: false`.
 - **Short briefs.** Give the task number, branch, commit and PR, and point to the files. Do not repeat what the files say, and do not tell a checker what result you expect.
 - **Know what each result covers.** A pass covers the commit it checked. After a fix it still counts for everything the fix cannot affect, and the full test or a recheck covers the rest. CI must always pass on the head commit.
 - **Settle every reported problem as soon as you read it**, including side remarks from a `PASS` and from the implementer. Put each one in `.scratch/findings.md` as one of: **fix**, **ask Khalid**, or **leave**, with the reason. Never start another agent while a reported problem is missing from that list.
 - **Ask Khalid early.** If only he can settle something, such as a visible change the task does not allow for, ask before the next agent that depends on the answer. Put all open questions in one message, each with your recommendation. A question is not a failed round. Record his answer in the task and on the PR, so that no checker raises it again.
 - **Everything on GitHub is public.** Before each push, and before posting each PR body or comment, run:
   `node .claude/skills/ship-task/check-private.mjs [text files to post]`
-  If it fails, do not publish. Fix the text yourself, or send code back to an implementer. If a private term is already in a commit, stop and ask Khalid.
+  A Git hook repeats this check before every push. Never go around it with `--no-verify`.
+  If it fails, or cannot run, do not publish. Fix the text yourself, or send code back to an implementer. If a private term is already in a commit, stop and ask Khalid.
 - **Two fix rounds is the limit**, usually one after the reviews and one after the test. If a blocking finding is left after the second, stop and tell Khalid what keeps failing, and whether the task itself is unclear. Rounds for changes he asks for do not count.
 - **No extras.** Optional improvements and notes do not go into this PR. List them in the report as a possible follow-up task, unless Khalid asks for them here.
 - Checkers must not change anything. After each one, or after both reviewers, confirm that `git status` is clean and `HEAD` has not moved.
@@ -46,7 +47,7 @@ Settle what the plan, the rules or a sensible default already answers, and give 
 
 ## 3. Build
 1. Start an `implementer` with the task number, the branch and the answers from step 2. If it reports a question for Khalid, stop and ask him.
-2. Compare its requirement table with the task, line by line. If a "Build" or "Done when" line is missing, or has no evidence, send it back to a new implementer before any checker starts. This is not a fix round.
+2. Compare its requirement table with the task, line by line. If a "Build" or "Done when" line is missing, or has no evidence, send it back to a new implementer before any checker starts. The same goes for a `git status` that is not clean. This is not a fix round.
 
 ## 4. Open a draft PR
 1. Check for private terms, then push the branch.
@@ -56,13 +57,15 @@ Settle what the plan, the rules or a sensible default already answers, and give 
 ## 5. Review
 The reviews are fast and the full test is slow, so the reviews come first.
 1. Start both reviewers **at the same time**, with two Agent calls in one message. Give each the task number, PR number and commit:
-   - a `code-reviewer`
+   - a `code-reviewer`. If the task says "Checks: light", add "Light task".
    - a `design-reviewer`, for tasks 02, 04, 05, 06, 07, 10, 11, 12, 13, 14, 15 and 16, and any task that says it needs a design review
 2. Wait for both, and for CI. **Do not fix anything in between.** If CI is still running, wait in the way this session supports. If the session tells you to use a PR watcher, use that. Otherwise use `gh pr checks --watch`. If it fails, read its log. Do not rerun a failed check to make it pass.
 3. Save each review in `.scratch/`, check it for private terms, and post it unchanged with `gh pr comment --body-file`. Drop blocking findings that have no proof, and say so on the PR. If you doubt a proof, run it yourself.
-4. Settle every finding. If something needs fixing, go to "Fix". Then go on with step 6. Do not loop until the reviewers have nothing left to say: notes do not need a fix.
+4. Settle every finding. If something needs fixing, go to "Fix". Then go on with step 6. Do not loop until the reviewers have nothing left to say: notes do not need a fix. If there is a fix round anyway, include the notes about code and tests to delete, shorten or merge.
 
 ## 6. Test
+**A light task skips this step**, if all of these are true: the code reviewer checked every "Done when" item, nobody found a behaviour bug, and nobody asked for a full test. After a fix, the reviewers who found something confirm it with a targeted recheck instead. Otherwise, treat the task as full from here on. A task without a "Checks" line is full.
+
 1. Start a `tester` for a **full test**, with the task number, PR number, commit, and the findings that were fixed after the reviews. Nothing else runs on this computer meanwhile, including the reviewers.
 2. Put its evidence in the PR, and settle everything it found.
 3. If something needs fixing, go to "Fix". Then recheck it as described there. Do not start again from step 5.
@@ -74,13 +77,13 @@ The reviews are fast and the full test is slow, so the reviews come first.
 4. Read the fix's diff yourself, in every repo it changed. Decide whether it is **big**: it changes core logic that much else depends on (a scoring engine, a game loop, input handling, the logo physics, or shared styles and scripts), it changes the design, or you are not sure.
 5. **If it is big, review it again before any test.** Start the reviewers whose area it affects, at the same time if both are needed, with "Targeted recheck", the commit they reviewed, the new commit and the findings. If it is not big, skip this.
 6. **Then test:**
-   - After the reviews, the full test in step 6 also confirms the fixes.
+   - After the reviews, the full test in step 6 also confirms the fixes. A light task gets the recheck described there, once: if step 5 already did it, go on.
    - After the full test, start a `tester` with "Targeted recheck", the commit it tested, the new commit and the findings. If the fix changed core logic, run the full test again instead.
 7. Merging `main` into the branch needs only CI, unless both sides changed the same files.
 8. Settle the new findings. If something still needs fixing, go back to 1, up to the limit.
 
 ## 7. Hand over to Khalid
-1. Confirm that CI passed on the PR's current head commit, that the reviews, the full test and any rechecks together cover every change up to that commit, and that in `.scratch/findings.md` every fix is done and every question is answered. Update the PR's evidence, naming the commit of each check, and run `gh pr ready`.
+1. Confirm that CI passed on the PR's current head commit, that the reviews, the full test if there was one, and any rechecks together cover every change up to that commit, and that in `.scratch/findings.md` every fix is done and every question is answered. Update the PR's evidence, naming the commit of each check, and run `gh pr ready`.
 2. **Stop. Do this for every task.** Give Khalid the report below, and say that he can merge on GitHub or reply "merge".
 3. If he rejects it, treat his reason as a finding and go to "Fix". If he asks for something new, say whether it fits better in a follow-up task, and let him choose.
 4. If he tells you to merge, confirm that the head commit is still the one you handed over. If it is not, do not merge: check the new commit first, then ask him again. Otherwise run `gh pr merge --squash --delete-branch --match-head-commit <SHA>`. Never use `--admin`.
@@ -96,7 +99,7 @@ Do this whether you or Khalid merged it. If he merged on GitHub, start when he s
 ## 8. Report
 Keep it short:
 - PR link, and that it is ready to merge
-- rounds needed, what each checker caught, whether each recheck was targeted or full, and the minutes spent on building, reviews, the full test, fixing and rechecking
+- full or light, rounds needed, whether CI passed the first time, what each checker caught, whether each recheck was targeted or full, and the minutes spent on building, reviews, the full test, fixing and rechecking
 - values the implementer chose, notes worth acting on, and anything not checked
 - the task's "Khalid looks at" step, with the exact commands to see it
 - how to merge, and that after a merge on GitHub he can say "merged" here to clean up

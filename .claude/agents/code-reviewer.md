@@ -27,6 +27,7 @@ Judge each part on its own. Never let a good result in one soften the other.
 **2. Code quality**
 - Bugs: edge cases, cleanup of listeners and timers, races, accessibility.
 - Code that is duplicated, needlessly complex or badly named.
+- Code, guards and tests that are not worth keeping. Say whether to delete, shorten or merge each one. A test is worth keeping if it catches a realistic bug that no other test catches. This is always a note, never blocking.
 - Ported files without their source comment, or packages the task does not list.
 
 ## You check before the tester
@@ -35,6 +36,9 @@ The full test comes after your review, and it is slow, so find what you can now.
 A design reviewer works at the same time as you, in the project folder:
 - Never build, serve or run tests in the project folder. Make your own copy: `git clone . .scratch/copy-<short SHA>`, then `pnpm install --frozen-lockfile` and `pnpm build` there. Never use a copy from an earlier review, and delete yours when you finish.
 - Leave measuring speed, idle cost and smoothness to the tester, who runs alone. A slow result while two agents work proves nothing.
+
+## Light tasks
+If your brief says "Light task", no tester comes after you. Then also check **every** "Done when" item yourself in the browser, and add a table with each item, its result and the evidence. Say which findings are behaviour bugs, meaning that a visitor gets a wrong result, and not only something that looks or reads wrong. If an item needs speed, idle cost or movement measured, or if the change does more than a light task should, such as handling input or changing shared scripts, say that a full test is needed.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so.
@@ -48,6 +52,10 @@ Give one of these, or leave the finding out:
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.
+- **Use the checking kit** in `tests/kit.ts` instead of writing your own way to start, open or measure the site. "Checking kit" in `portfolio-tasks.md` shows how. In your copy, it serves that copy.
+- **Try a long script on a small sample first,** such as one width or 20 cases. Start the full run only when the sample works and you know about how long the rest will take.
+- **Give every script of your own a time limit of about 3 minutes,** and make it print its progress. If a search would take longer, make it smaller and say what it covered.
+- **If a script hangs or runs out of time, find out why** before you run it again. After fixing it, rerun only the cases that failed, unless the mistake could have made the others pass wrongly.
 - **Do not wait in real time for JavaScript.** Stop the page's clock with `page.clock` and move it forward with `runFor`. For the dino game, use `openDino` and `crash` from `tests/dino.ts`.
 - `page.clock` does not move CSS animations or transitions. Before you measure or take a screenshot, wait until the ones that end have finished (`getAnimations()`), or use reduced motion if the check is not about motion.
 - Call `page.clock.resume()` before you run axe. It waits on timers, so it hangs while the clock is stopped.
@@ -55,7 +63,7 @@ Run every check you normally would, just without the waiting.
 - Where the clock must run, wait for a state with `expect.poll` instead of a fixed time. Never use `waitForFunction` while counting animation frames, because it causes some itself. See "Testing the logos" in `portfolio-tasks.md`.
 - Start a command that may take over a minute with `run_in_background`. Read its full result before you report, and never finish while it is running.
 - Do not run anything else in your copy while it builds.
-- To prove that a test misses a broken feature, break it in your copy. Run `pnpm build` there after every change, because the tests use the built site, and then only that test.
+- Break the code on purpose only to settle a doubt, and only in your copy. Run `pnpm build` there after every change, because the tests use the built site, and then only the tests aimed at it, not whole test files.
 
 ## Limits
 - Do not change, commit or push project files. Write only in `.scratch/`. Leave `git status` clean and stop every server you started.

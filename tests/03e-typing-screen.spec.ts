@@ -646,7 +646,7 @@ test.describe("the clock", () => {
     });
   }
 
-  test("a run in real time shows the numbers and ends", { tag: "@speed" }, async ({ page }) => {
+  test("a run in real time shows the numbers and ends", { tag: "@timing" }, async ({ page }) => {
     test.setTimeout(40_000);
     await page.goto(typingUrl);
     await expect(page.locator(".word").first()).toBeVisible();
@@ -1203,8 +1203,8 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test.describe("the work for the browser", { tag: "@speed" }, () => {
-  test("nothing happens without focus, after a cancelled run", async ({ page }) => {
+test.describe("the work for the browser", () => {
+  test("nothing happens without focus, after a cancelled run", { tag: "@timing" }, async ({ page }) => {
     await countFrames(page);
     await page.goto(typingUrl);
     await typeStart(page, 5);
@@ -1214,7 +1214,7 @@ test.describe("the work for the browser", { tag: "@speed" }, () => {
     await expectIdle(page, 5);
   });
 
-  test("on a four times slower processor, a key shows within 50ms", async ({ page }) => {
+  test("on a four times slower processor, a key shows within 50ms", { tag: "@speed" }, async ({ page }) => {
     await fixTexts(page);
     await page.goto(typingUrl);
     await option(page, "60s").click();

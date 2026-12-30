@@ -26,7 +26,7 @@ On a first build, write a checklist in `.scratch/` with **every** line of the ta
 
 ## Build
 - Stay on the branch you were given. Do only this task, or only these findings. Report anything else you notice.
-- Write the task's tests, as "Tests" in the rules describes: few, and each one worth keeping. Prove everything else with a script that you do not keep. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`. `pnpm verify` runs these after the others, up to 4 at once. If it measures speed, smoothness or processor time, has a limit in milliseconds, or you are unsure, tag it with `@speed` instead: those run alone, last. Never use both tags. On a fix round, first add a test that fails because of the bug, where a test can show it.
+- Write the task's tests, as "Tests" in the rules describes: few, and each one worth keeping. Prove everything else with a script that you do not keep. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`. `pnpm verify` runs these after the others, up to 4 at once. If it measures how fast or smooth something is, or must act within a fraction of a second, tag it with `@speed` instead: those run alone, last, and make everyone wait, so keep them few and short. Never use both tags. On a fix round, first add a test that fails because of the bug, where a test can show it.
 - Run `pnpm verify` and fix what fails. Never weaken, skip or delete a test, and never add retries, to get a pass.
 - Test random content with fixed choices that include the hardest cases, so that a pass never depends on luck.
 - If something must look or work "as now", compare it with `main` in every state, including after the end of a run.

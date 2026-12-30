@@ -1285,7 +1285,7 @@ test.describe("the replay on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@speed" }, () => {
+test.describe("in real time", () => {
   /** Notes the place of the ghost in every frame, and the time of every key, in milliseconds. */
   const watch = (page: Page) =>
     page.addInitScript(() => {
@@ -1306,7 +1306,7 @@ test.describe("in real time", { tag: "@speed" }, () => {
     });
   type Watched = { keys: number[]; frames: { time: number; x: number; y: number }[] };
 
-  test("the ghost reaches each letter within 100ms of the best run, also while it glides", async ({ page }) => {
+  test("the ghost reaches each letter within 100ms of the best run, also while it glides", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(60_000);
     await fixTexts(page);
     await watch(page);
@@ -1359,7 +1359,7 @@ test.describe("in real time", { tag: "@speed" }, () => {
     expect(checked).toBeGreaterThan(100);
   });
 
-  test("the ghost works without animation frames, and only while a run is going", async ({ page }) => {
+  test("the ghost works without animation frames, and only while a run is going", { tag: "@timing" }, async ({ page }) => {
     test.setTimeout(60_000);
     await page.addInitScript(() => {
       const timers = { count: 0 };
@@ -1390,7 +1390,7 @@ test.describe("in real time", { tag: "@speed" }, () => {
     expect((await timers()) - later).toBeLessThanOrEqual(1);
   });
 
-  test("on a four times slower processor, a key shows within 50ms while racing", async ({ page }) => {
+  test("on a four times slower processor, a key shows within 50ms while racing", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(90_000);
     await fixTexts(page);
     await openTyping(page);
@@ -1431,7 +1431,7 @@ test.describe("in real time", { tag: "@speed" }, () => {
     expect(times[Math.floor(times.length * 0.95)], `all times: ${times}`).toBeLessThanOrEqual(50);
   });
 
-  test("the replay takes as long as the run, without animation frames, and then rests", async ({ page }) => {
+  test("the replay takes as long as the run, without animation frames, and then rests", { tag: "@timing" }, async ({ page }) => {
     test.setTimeout(60_000);
     await countFrames(page);
     await page.goto(typingUrl);

@@ -80,7 +80,7 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
 
 // The typing test once rendered itself again and again, and took a whole processor core.
 // The dino game once drew the same picture on every frame.
-test.describe("while nobody plays", { tag: "@speed" }, () => {
+test.describe("while nobody plays", { tag: "@timing" }, () => {
   test.beforeEach(({ page }) => countFrames(page));
 
   for (const { id, demo } of demos) {

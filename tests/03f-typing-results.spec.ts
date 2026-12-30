@@ -1074,8 +1074,8 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@speed" }, () => {
-  test("nothing happens on this screen while nobody does anything", async ({ page }) => {
+test.describe("in real time", () => {
+  test("nothing happens on this screen while nobody does anything", { tag: "@timing" }, async ({ page }) => {
     await countFrames(page);
     await page.goto(typingUrl);
     await page.keyboard.insertText(`${(await shownText(page)).slice(0, -1)}${wrong} `);
@@ -1084,7 +1084,7 @@ test.describe("in real time", { tag: "@speed" }, () => {
     await expectIdle(page, 5);
   });
 
-  test("typing on after the end does not leave the screen, and then Enter does", async ({ page }) => {
+  test("typing on after the end does not leave the screen, and then Enter does", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(40_000);
     await page.goto(typingUrl);
     await page.locator(".word").first().waitFor();

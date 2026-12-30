@@ -1,0 +1,234 @@
+---
+// Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/Hero.astro
+// and https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/DownloadButtons.astro
+import { Image } from "astro:assets";
+import dino from "../assets/projects/dino-hero.png";
+import { hero } from "../content/site";
+import FloatingLogos from "./FloatingLogos.astro";
+import Phone from "./Phone.astro";
+import SiteLink from "./SiteLink.astro";
+---
+
+<section class="hero" data-hero>
+  <FloatingLogos />
+  <div class="copy">
+    <h1 data-rise data-letters>
+      {hero.heading.map((line) => <Fragment><span>{line}</span>{" "}</Fragment>)}
+    </h1>
+    <p data-rise data-solid style="--d: 90ms">{hero.intro}</p>
+    <div class="buttons" data-rise style="--d: 180ms">
+      {
+        hero.buttons.map(({ label, href }) => (
+          <SiteLink class="button" href={href} data-solid>
+            {label}
+          </SiteLink>
+        ))
+      }
+    </div>
+  </div>
+  <div class="stage">
+    <a class="desktop tilt" href="#work" data-swings="large">
+      <Image
+        src={dino}
+        alt="See the work: dino game"
+        widths={[640, 864, 1180, 1728, 2080]}
+        sizes="(max-width: 560px) 135vw, (max-width: 900px) 125vw, min(72.3vw, 1040px)"
+        format="webp"
+        quality={90}
+        loading="eager"
+        decoding="async"
+      />
+    </a>
+    <a class="handheld tilt" href="#work" data-swings="large">
+      <Phone
+        alt="See the work: typing test"
+        sizes="(max-width: 560px) 50vw, (max-width: 900px) 39vw, min(19.9vw, 286px)"
+      />
+    </a>
+  </div>
+</section>
+
+<style>
+  /* One unit is 1px at 1440px wide, so the whole hero scales as one picture. */
+  .hero {
+    --u: min(0.0695vw, 1px);
+    height: calc(var(--u) * 1010);
+    padding: 0;
+  }
+
+  .copy {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--u) * 52);
+    left: calc(50% - var(--u) * 604);
+  }
+
+  h1 {
+    font-size: calc(var(--u) * 86);
+  }
+
+  h1 span {
+    display: block;
+    width: max-content;
+  }
+
+  p {
+    width: max(calc(var(--u) * 430), 316px);
+    margin: 30px 0 28px;
+    color: var(--fg-muted);
+  }
+
+  .buttons {
+    display: flex;
+    gap: 10px;
+  }
+
+  .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    padding: 0 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    /* On narrow laptops the second button may lie on the window. */
+    background: var(--bg);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .button:hover {
+    border-color: rgb(255 255 255 / 24%);
+    background: var(--card);
+  }
+
+  .button:first-child {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+
+  .button:first-child:hover {
+    background: color-mix(in srgb, var(--accent), #fff 25%);
+  }
+
+  .desktop {
+    --r: -4deg;
+    position: absolute;
+    top: calc(var(--u) * 318);
+    left: calc(50% - var(--u) * 52);
+    width: calc(var(--u) * 1040);
+    border-radius: 12px;
+    /* The screenshot is black like the page, so this edge defines the window. */
+    box-shadow: 0 0 0 1px var(--border-strong);
+  }
+
+  .desktop img {
+    width: 100%;
+    height: auto;
+    border-radius: inherit;
+  }
+
+  .handheld {
+    --r: 6.5deg;
+    --width: calc(var(--u) * 286);
+    position: absolute;
+    top: calc(var(--u) * 88);
+    left: calc(50% + var(--u) * 372);
+    width: var(--width);
+    /* The phone's own corners, for the focus ring. */
+    border-radius: calc(var(--width) * 0.175);
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      height: auto;
+      padding: 22px 20px 0;
+    }
+
+    .copy {
+      position: static;
+    }
+
+    h1 {
+      margin-top: 16px;
+    }
+
+    p {
+      width: auto;
+      margin: 22px 0 26px;
+    }
+  }
+
+  /* Foldables and tablets: one unit is 1px at 670px wide. The phone stands next to the copy. */
+  @media (min-width: 561px) and (max-width: 900px) {
+    .hero {
+      --v: calc(100vw / 670);
+      padding: 26px 24px 0;
+    }
+
+    .copy {
+      width: calc(var(--v) * 418);
+    }
+
+    h1 {
+      font-size: calc(var(--v) * 56);
+    }
+
+    p {
+      max-width: 440px;
+      margin-right: calc(var(--v) * 26);
+      font-size: 17px;
+    }
+
+    .handheld {
+      --width: calc(var(--v) * 256);
+      top: calc(var(--v) * 132);
+      left: calc(var(--v) * 466);
+    }
+
+    .desktop {
+      position: relative;
+      top: 0;
+      left: 0;
+      display: block;
+      width: 125vw;
+      margin-top: calc(var(--v) * 34);
+    }
+  }
+
+  @media (max-width: 560px) {
+    h1 {
+      font-size: clamp(38px, 11.6vw, 92px);
+    }
+
+    .stage {
+      position: relative;
+      height: 128vw;
+      margin-top: 30px;
+    }
+
+    .desktop {
+      top: 15%;
+      left: -6vw;
+      width: 135vw;
+    }
+
+    .handheld {
+      --width: 50vw;
+      top: 0;
+      right: 2vw;
+      left: auto;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .button {
+      flex: 1;
+    }
+  }
+</style>

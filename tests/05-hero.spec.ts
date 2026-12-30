@@ -3,7 +3,7 @@ import { settled, widths } from "./kit";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-test("nothing covers the heading, the intro or the buttons", async ({ page }) => {
+test("nothing lies over or under the heading, the intro or the buttons", async ({ page }) => {
   await page.goto("/");
   // Logos let clicks through, so the browser would not report them.
   await page.addStyleTag({ content: "[data-logo] { pointer-events: auto }" });
@@ -11,8 +11,8 @@ test("nothing covers the heading, the intro or the buttons", async ({ page }) =>
   for (const width of [...widths, 561, 900, 901]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
-    const { lines, points, covered } = await page.evaluate(() => {
-      const covered = new Set<string>();
+    const { lines, points, touching } = await page.evaluate(() => {
+      const touching = new Set<string>();
       let points = 0;
       for (const el of document.querySelectorAll("h1, [data-hero] [data-solid]")) {
         const range = document.createRange();
@@ -21,20 +21,24 @@ test("nothing covers the heading, the intro or the buttons", async ({ page }) =>
         for (const { left, top, right, bottom } of boxes) {
           for (let x = left + 4; x < right; x += 4) {
             for (let y = top + 4; y < bottom; y += 4) {
-              const hit = document.elementFromPoint(x, y);
+              // Everything at this point, because the text is above the logos on narrow pages.
+              const hits = document.elementsFromPoint(x, y);
               points++;
-              // Letters are a little taller than their line, so the parent may show around it.
-              if (!el.contains(hit) && !hit?.contains(el)) covered.add(`${el.textContent!.trim()}: ${hit?.outerHTML.slice(0, 80)}`);
+              if (!hits.length) touching.add(`${el.textContent!.trim()}: outside the window`);
+              for (const hit of hits) {
+                // Letters are a little taller than their line, so the parent may show around it.
+                if (!el.contains(hit) && !hit.contains(el)) touching.add(`${el.textContent!.trim()}: ${hit.outerHTML.slice(0, 80)}`);
+              }
             }
           }
         }
       }
       const heading = document.querySelector("h1")!;
       const lines = heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight);
-      return { lines, points, covered: [...covered] };
+      return { lines, points, touching: [...touching] };
     });
     expect(points).toBeGreaterThan(1000);
-    expect(covered, `at ${width}px`).toEqual([]);
+    expect(touching, `at ${width}px`).toEqual([]);
     expect(lines, `lines in the heading at ${width}px`).toBeCloseTo(3, 1);
   }
 });

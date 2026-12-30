@@ -78,8 +78,11 @@ function writeRecord(record) {
 /** Whether another run on this project failed since this one started. */
 const failedMeanwhile = () => readRecord().failedAt >= startedAt;
 
+// Every passing test by name would hide the rest. In CI, the log is read after a failure, so it has them all.
+const env = process.env.CI ? process.env : { ...process.env, QUIET_TESTS: "1" };
+
 function run(script) {
-  const { status, error } = spawnSync(`pnpm run ${script}`, { cwd: root, stdio: "inherit", shell: true });
+  const { status, error } = spawnSync(`pnpm run ${script}`, { cwd: root, env, stdio: "inherit", shell: true });
   if (!error && status === 0) return;
   // Replaces any earlier pass, so the next run starts from the beginning.
   writeRecord({ failedAt: Date.now() });

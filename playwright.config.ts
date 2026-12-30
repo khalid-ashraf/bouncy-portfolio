@@ -10,7 +10,8 @@ export default defineConfig({
   // (@timing), both several at once, and then the ones that measure speed (@speed) alone.
   workers: 1,
   retries: 0,
-  reporter: "list",
+  // "pnpm verify" sets this. Failures and the totals still show in full.
+  reporter: process.env.QUIET_TESTS ? "dot" : "list",
   use: { baseURL: url, channel: "chrome" },
   webServer: {
     // Without --ignore-lock, Astro refuses to start while another preview of this project is open.

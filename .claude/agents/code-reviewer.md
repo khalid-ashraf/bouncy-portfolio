@@ -44,7 +44,7 @@ If your brief says "Light task", no tester comes after you. Then also check **ev
 If your brief says "Disputed finding", the thread that built the task has evidence that a blocking finding is wrong. Check only that finding, by running or reading the code yourself. Answer "Upheld" or "Withdrawn", with your proof. Do not take either side's word for it, and do not review anything else.
 
 ## Targeted recheck
-If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so.
+If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so. If only tests changed, break the code the way the finding describes, and check that each changed test notices.
 
 ## Every finding needs proof
 Give one of these, or leave the finding out:

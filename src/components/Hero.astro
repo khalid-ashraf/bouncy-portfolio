@@ -61,6 +61,14 @@ import SiteLink from "./SiteLink.astro";
     z-index: 2;
     top: calc(var(--u) * 52);
     left: calc(50% - var(--u) * 604);
+    /* Its empty parts lie on the dino window, which is a link. */
+    pointer-events: none;
+  }
+
+  h1 span,
+  p,
+  .button {
+    pointer-events: auto;
   }
 
   h1 {
@@ -144,14 +152,17 @@ import SiteLink from "./SiteLink.astro";
     border-radius: calc(var(--width) * 0.175);
   }
 
-  @media (max-width: 900px) {
+  @media (width <= 900px) {
     .hero {
       height: auto;
       padding: 22px 20px 0;
     }
 
     .copy {
-      position: static;
+      /* Still above the logos, whose shadows would dim the heading. */
+      position: relative;
+      top: 0;
+      left: 0;
     }
 
     h1 {
@@ -165,7 +176,7 @@ import SiteLink from "./SiteLink.astro";
   }
 
   /* Foldables and tablets: one unit is 1px at 670px wide. The phone stands next to the copy. */
-  @media (min-width: 561px) and (max-width: 900px) {
+  @media (560px < width <= 900px) {
     .hero {
       --v: calc(100vw / 670);
       padding: 26px 24px 0;
@@ -201,7 +212,7 @@ import SiteLink from "./SiteLink.astro";
     }
   }
 
-  @media (max-width: 560px) {
+  @media (width <= 560px) {
     h1 {
       font-size: clamp(38px, 11.6vw, 92px);
     }
@@ -226,7 +237,7 @@ import SiteLink from "./SiteLink.astro";
     }
   }
 
-  @media (max-width: 480px) {
+  @media (width <= 480px) {
     .button {
       flex: 1;
     }

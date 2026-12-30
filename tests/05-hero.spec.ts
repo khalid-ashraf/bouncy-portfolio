@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
 import { settled, widths } from "./kit";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -67,4 +67,41 @@ test("only links to other sites open in a new tab", async ({ page }) => {
     .evaluateAll((links) => links.map((link) => [link.getAttribute("href"), link.getAttribute("target")]));
   expect(targets.length).toBe(7);
   for (const [href, target] of targets) expect(target, href!).toBe(href!.startsWith("#") ? null : "_blank");
+});
+
+test("the whole dino window can be clicked, also next to the text", async ({ page }) => {
+  await page.goto("/");
+  for (const width of [901, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    const box = (await page.getByRole("link", { name: "dino game" }).boundingBox())!;
+    // Just inside the left edge, at the height of the buttons.
+    const { y, height } = (await page.locator("[data-hero] a").first().boundingBox())!;
+    const link = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.matches("[data-swings]"),
+      [box.x + 50, y + height / 2],
+    );
+    expect(link, `at ${width}px`).toBe(true);
+  }
+});
+
+test("the logos keep their places on a zoomed page between two whole widths", async ({ baseURL }) => {
+  // Only real scaling and a frame give such a width: Playwright's own scaling rounds it.
+  const browser = await chromium.launch({ channel: "chrome", args: ["--force-device-scale-factor=1.25"] });
+  try {
+    const page = await browser.newPage({ viewport: null });
+    await page.goto(baseURL!);
+    for (const width of [560.8, 900.8]) {
+      await page.setContent(`<iframe src="${baseURL}" style="width: ${width}px; height: 800px; border: 0"></iframe>`);
+      const frame = page.frameLocator("iframe");
+      const logos = frame.locator("[data-logo]");
+      await expect(logos).toHaveCount(6);
+      const real = await frame.locator("html").evaluate((el) => el.getBoundingClientRect().width);
+      expect(real).toBeCloseTo(width, 2);
+      const left = await logos.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+      expect(new Set(left).size, `different places at ${width}px`).toBe(6);
+    }
+  } finally {
+    await browser.close();
+  }
 });

@@ -72,7 +72,8 @@ const logos: { id: LogoId; path: string; color: string }[] = [
     }
   }
 
-  @media (max-width: 560px) {
+  /* Written as ranges, because a zoomed page can be 560.8px wide. */
+  @media (width <= 560px) {
     .logos {
       container-type: inline-size;
       max-width: 480px;
@@ -93,7 +94,7 @@ const logos: { id: LogoId; path: string; color: string }[] = [
   }
 
   /* Foldables and tablets: one row across the page, above the headline and the phone. */
-  @media (min-width: 561px) and (max-width: 900px) {
+  @media (560px < width <= 900px) {
     .logos {
       height: calc(var(--v) * 176);
     }
@@ -113,7 +114,7 @@ const logos: { id: LogoId; path: string; color: string }[] = [
     [data-logo="nextjs"] { --x: 510; --y: -8; --s: 118; --rot: 12deg; }
   }
 
-  @media (min-width: 901px) {
+  @media (width > 900px) {
     .logos {
       position: absolute;
       inset: 0;
@@ -137,7 +138,7 @@ const logos: { id: LogoId; path: string; color: string }[] = [
   }
 
   /* The copy is wider next to the smaller window, so they move onto the window. */
-  @media (min-width: 901px) and (max-width: 1080px) {
+  @media (900px < width <= 1080px) {
     [data-logo="node"] { --x: -36; --y: 304; }
     [data-logo="redux"] { --x: -64; --y: 660; }
   }

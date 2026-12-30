@@ -66,7 +66,7 @@ The reviews are fast and the full test is slow, so the reviews come first.
 ## 6. Test
 **A light task skips this step**, if all of these are true: the code reviewer checked every "Done when" item, nobody found a behaviour bug, and nobody asked for a full test. After a fix, the reviewers who found something confirm it with a targeted recheck instead. Otherwise, treat the task as full from here on. A task without a "Checks" line is full.
 
-1. Start a `tester` for a **full test**, with the task number, PR number, commit, and the findings that were fixed after the reviews. Nothing else runs on this computer meanwhile, including the reviewers.
+1. Start a `tester` for a **full test**, with the task number, PR number, commit, and the findings that were fixed after the reviews. Nothing else runs on this computer meanwhile, including the reviewers. The tester relies on CI for the whole test suite, so push first.
 2. Put its evidence in the PR, and settle everything it found.
 3. If something needs fixing, go to "Fix". Then recheck it as described there. Do not start again from step 5.
 

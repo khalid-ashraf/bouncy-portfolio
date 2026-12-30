@@ -40,6 +40,9 @@ A design reviewer works at the same time as you, in the project folder:
 ## Light tasks
 If your brief says "Light task", no tester comes after you. Then also check **every** "Done when" item yourself in the browser, and add a table with each item, its result and the evidence. Say which findings are behaviour bugs, meaning that a visitor gets a wrong result, and not only something that looks or reads wrong. If an item needs speed, idle cost or movement measured, or if the change does more than a light task should, such as handling input or changing shared scripts, say that a full test is needed.
 
+## Disputed finding
+If your brief says "Disputed finding", the thread that built the task has evidence that a blocking finding is wrong. Check only that finding, by running or reading the code yourself. Answer "Upheld" or "Withdrawn", with your proof. Do not take either side's word for it, and do not review anything else.
+
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so.
 

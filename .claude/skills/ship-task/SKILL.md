@@ -38,6 +38,7 @@ If a check fails, stop and tell Khalid what is in the way.
    - `title`: `Ship task NN: <task name>`
    - `message`: `/run-task NN`, and nothing else, so that it runs as a command
    - `projectId`: that project
+   - `modelSelection`: `{ "instanceId": "claudeAgent", "model": "claude-opus-5-6", "options": { "effort": "high" } }`, because that thread builds the task itself. If there is a newer Opus or this one is gone, use the newest from `orchestrator_capabilities` and say so.
    - `workspaceStrategy`: `{ "type": "root" }`. Never a worktree, because the planning files would be missing.
    - `clientRequestId`: `ship-task-NN`. If the call fails or times out, retry with the same one, so that it cannot open two threads.
 4. If this thread has a group, call `t3_thread_group` with `action: "group"`, the new thread's id, and the group's `id`, `name` and `icon` exactly as you read them. If it has none, skip this. Do not create a group.

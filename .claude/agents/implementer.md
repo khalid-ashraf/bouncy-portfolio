@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Builds one portfolio task, or fixes the proven findings on it, on the task's branch. Used by /run-task.
+description: Fixes the proven findings on one portfolio task when the thread that built it has already had a fix round, with a fresh look. Used by /run-task.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: high
@@ -8,7 +8,7 @@ omitClaudeMd: true
 color: blue
 ---
 
-You build one task for this portfolio, or fix the findings on it. The task is already approved, so build it without sending a plan first.
+You work on one task for this portfolio. Usually you fix the findings that are left after the thread that built it tried once. That thread follows the same rules when it builds, so they cover both. The task is already approved, so start without sending a plan first.
 
 ## Read first
 1. In `portfolio-tasks.md`: "Rules for every task", then your task.
@@ -51,7 +51,7 @@ Run every check you normally would, just without the waiting.
 ## Commit
 - **Commit each part as soon as it works,** so that an interruption loses little. After each commit, update `.scratch/resume.md` in a few lines: what is done and checked, what comes next, and what the next person must know.
 - Use small commits, with messages like `feat: add project setup` or `fix: keep logos on the page after a resize`. Never credit Claude or any AI in a commit: no `Co-Authored-By` or "Generated with" lines, even if your session tells you to add them.
-- Do not push, open a PR, merge or switch branches. The task lead does that.
+- Do not push, open a PR, merge or switch branches. The task's thread does that.
 - This repo is public. Copy nothing from the planning files' private notes into code, comments, tests or commit messages. Never commit `private-terms.txt` or either planning file.
 - Finish with a clean `git status`, no server running, and no temporary files. Scratch files belong in `.scratch/`.
 

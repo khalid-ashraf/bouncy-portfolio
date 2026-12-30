@@ -25,6 +25,9 @@ In `portfolio-tasks.md`: "Rules for every task", including "Checking by eye", th
 
 A code reviewer works at the same time as you, in its own copy. Only you build and serve in the project folder. The full test comes after your review and is slow, and a light task has none, so report everything you can find now.
 
+## Disputed finding
+If your brief says "Disputed finding", the thread that built the task has evidence that a blocking finding is wrong. Check only that finding, by looking and measuring yourself. Answer "Upheld" or "Withdrawn", with your proof. Do not take either side's word for it, and do not review anything else.
+
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then take new screenshots only of the states and widths that `git diff <checked commit>..HEAD` can change, and confirm that each finding about the look is fixed. If the change reaches further, say that a full review is needed.
 

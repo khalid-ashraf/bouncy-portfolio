@@ -483,10 +483,11 @@ test.describe("the cursor", () => {
 
   test("goes back a row with Backspace", async ({ page }) => {
     await page.setViewportSize({ width: 402, height: 874 });
+    await fixTexts(page);
     await openTyping(page);
     const words = (await shownText(page)).split(" ");
     // Every word is wrong, so Backspace can go back over all of them.
-    const letters = words.slice(0, 12).map((word) => word.slice(0, -1) + wrong).join(" ");
+    const letters = words.slice(0, 25).map((word) => word.slice(0, -1) + wrong).join(" ");
     await page.keyboard.type(letters);
     await expectCursorOnLetter(page, 1);
     for (let i = 0; i < letters.length; i++) await page.keyboard.press("Backspace");

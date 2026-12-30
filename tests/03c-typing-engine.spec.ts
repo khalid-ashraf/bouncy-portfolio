@@ -60,6 +60,19 @@ test.describe("the numbers on screen", () => {
   });
 });
 
+// Dictation and the emoji panel insert text without a key press. Such text once got the time of an older key.
+test("text without a key press, some time after Shift, starts a run of the full 15 seconds", async ({ page }) => {
+  await openTyping(page);
+  await page.keyboard.press("Shift");
+  await page.clock.runFor(5_000);
+  await page.keyboard.insertText((await shownText(page)).slice(0, 5));
+  await page.clock.runFor(14_999);
+  expect(await numbers(page)).toMatchObject({ time: 1, accuracy: undefined });
+  await page.clock.runFor(1);
+  await expectFinished(page);
+  expect(await results(page)).toMatchObject({ wpm: 4, accuracy: 100, length: 15 });
+});
+
 test("the main thread rests while nobody types", { tag: "@timing" }, async ({ page }) => {
   await countFrames(page);
   await page.goto(url);

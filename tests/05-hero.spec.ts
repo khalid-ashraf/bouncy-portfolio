@@ -46,21 +46,20 @@ test("nothing lies over or under the heading, the intro or the buttons", async (
 test("screen readers get the text and four links, without the logos", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-hero] [data-logo]")).toHaveCount(6);
-  await expect(page.getByRole("main")).toMatchAriaSnapshot(`
-    - main:
-      - /children: deep-equal
-      - heading "I build interfaces. Some of them bounce." [level=1]
-      - paragraph: I'm Khalid, a frontend engineer. React and TypeScript, mostly. This site is for fun.
-      - link "See the work":
-        - /url: "#work"
-      - link "GitHub":
-        - /url: https://github.com/khalid-ashraf
-      - 'link "See the work: dino game"':
-        - /url: "#work"
-        - 'img "See the work: dino game"'
-      - 'link "See the work: typing test"':
-        - /url: "#work"
-        - 'img "See the work: typing test"'
+  await expect(page.locator("[data-hero]")).toMatchAriaSnapshot(`
+    - /children: deep-equal
+    - heading "I build interfaces. Some of them bounce." [level=1]
+    - paragraph: I'm Khalid, a frontend engineer. React and TypeScript, mostly. This site is for fun.
+    - link "See the work":
+      - /url: "#work"
+    - link "GitHub":
+      - /url: https://github.com/khalid-ashraf
+    - 'link "See the work: dino game"':
+      - /url: "#work"
+      - 'img "See the work: dino game"'
+    - 'link "See the work: typing test"':
+      - /url: "#work"
+      - 'img "See the work: typing test"'
   `);
 });
 

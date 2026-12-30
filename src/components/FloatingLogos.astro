@@ -1,27 +1,17 @@
 ---
 // Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/FloatingLogos.astro
-import { siNextdotjs, siNodedotjs, siReact, siRedux, siTailwindcss, siTypescript } from "simple-icons";
 import type { LogoId } from "../content/site";
+import Logo from "./Logo.astro";
 
-const logos: { id: LogoId; path: string; color: string }[] = [
-  { id: "react", path: siReact.path, color: `#${siReact.hex}` },
-  { id: "typescript", path: siTypescript.path, color: `#${siTypescript.hex}` },
-  { id: "tailwind", path: siTailwindcss.path, color: `#${siTailwindcss.hex}` },
-  // Its own colour is black, like the page.
-  { id: "nextjs", path: siNextdotjs.path, color: "#fff" },
-  { id: "node", path: siNodedotjs.path, color: `#${siNodedotjs.hex}` },
-  { id: "redux", path: siRedux.path, color: `#${siRedux.hex}` },
-];
+const logos: LogoId[] = ["react", "typescript", "tailwind", "nextjs", "node", "redux"];
 ---
 
 <div class="logos" aria-hidden="true">
   {
-    logos.map(({ id, path, color }) => (
+    logos.map((id) => (
       <span class="logo" data-logo={id}>
         <span class="card">
-          <svg viewBox="0 0 24 24" fill={color}>
-            <path d={path} />
-          </svg>
+          <Logo id={id} />
         </span>
       </span>
     ))

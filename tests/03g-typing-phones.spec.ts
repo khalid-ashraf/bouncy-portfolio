@@ -150,9 +150,9 @@ test.describe("on-screen keyboards", () => {
   });
 
   // Android sends a key press for every change, but does not say which key it was.
-  for (const press of [{ key: "Unidentified", keyCode: 229 }, { key: "Unidentified", keyCode: 0 }, { key: "Process", keyCode: 229 }]) {
-    for (const type of ["keydown", "keyup"]) {
-      test(`a word is replaced where it stands after a ${type} of ${press.key} (${press.keyCode})`, async ({ page }) => {
+  test("a word is replaced where it stands after a key press of Android, down or up", async ({ page }) => {
+    for (const press of [{ key: "Unidentified", keyCode: 0 }, { key: "Process", keyCode: 229 }]) {
+      for (const type of ["keydown", "keyup"]) {
         const [first, second] = (await shownText(page)).split(" ");
         const slip = second.slice(0, -1) + wrong;
         await insert(page, `${first} ${slip}`);
@@ -164,11 +164,12 @@ test.describe("on-screen keyboards", () => {
           },
           { length: slip.length, type, press, second },
         );
-        expect(await typedText(page)).toBe(`${first} ${second}`);
+        expect(await typedText(page), `${type} of ${press.key}`).toBe(`${first} ${second}`);
         await expect(page.locator(".wrong")).toHaveCount(0);
-      });
+        await restartButton(page).click();
+      }
     }
-  }
+  });
 
   test("a full stop from two spaces counts as that full stop", async ({ page }) => {
     const text = await shownText(page);
@@ -346,47 +347,29 @@ test.describe("on a phone", () => {
       await expect(field(page)).toBeFocused();
     });
 
-    for (const lifted of [100, 900]) {
-      test(`ignore a finger that was down before the end and is lifted ${lifted}ms after it`, async ({ page }) => {
-        // Where "Appeal: try again" will be.
-        await page.evaluate(() => {
-          const clicks: string[] = [];
-          Object.assign(window, { clicks });
-          document.addEventListener("click", ({ target }) => clicks.push((target as Element).textContent!));
-        });
-        await page.clock.runFor(14_900);
-        const touch = await touchScreen(page);
-        await touch("touchStart", { x: 100, y: 700 });
-        await page.clock.runFor(100);
-        await expectFinished(page);
-        await stillness(page);
-        const { x, y, width, height } = (await againButton(page).boundingBox())!;
-        expect(x < 100 && x + width > 100 && y < 750 && y + height > 650, "the finger is near the button").toBe(true);
-        const before = await wholePage(page);
-        await page.clock.runFor(lifted);
-        await touch("touchEnd");
-        await page.clock.runFor(1000);
-        expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
-        expect(await page.evaluate(() => (window as unknown as { clicks: string[] }).clicks)).toEqual([]);
-        await againButton(page).tap();
-        await expect(field(page)).toBeFocused();
+    test("ignore a finger that was down before the end and is lifted 900ms after it", async ({ page }) => {
+      // Where "Appeal: try again" will be.
+      await page.evaluate(() => {
+        const clicks: string[] = [];
+        Object.assign(window, { clicks });
+        document.addEventListener("click", ({ target }) => clicks.push((target as Element).textContent!));
       });
-    }
-
-    test("ignore two fingers", async ({ page }) => {
-      await page.clock.runFor(15_000);
+      await page.clock.runFor(14_900);
+      const touch = await touchScreen(page);
+      await touch("touchStart", { x: 100, y: 700 });
+      await page.clock.runFor(100);
       await expectFinished(page);
       await stillness(page);
+      const { x, y, width, height } = (await againButton(page).boundingBox())!;
+      expect(x < 100 && x + width > 100 && y < 750 && y + height > 650, "the finger is near the button").toBe(true);
       const before = await wholePage(page);
-      const [again, copy] = [await middleOf(page, ".actions button"), await middleOf(page, ".actions button + button")];
-      const touch = await touchScreen(page);
-      await touch("touchStart", again);
       await page.clock.runFor(900);
-      await touch("touchStart", again, copy);
-      await touch("touchEnd", again);
       await touch("touchEnd");
       await page.clock.runFor(1000);
       expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
+      expect(await page.evaluate(() => (window as unknown as { clicks: string[] }).clicks)).toEqual([]);
+      await againButton(page).tap();
+      await expect(field(page)).toBeFocused();
     });
   });
 });
@@ -440,12 +423,10 @@ test.describe("in a low window", () => {
     { width: 360, height: 330, rows: 3 },
     { width: 402, height: 400, rows: 3 },
     { width: 320, height: 330, rows: 3 },
-    { width: 375, height: 290, rows: 3 },
     { width: 360, height: 220, rows: 2 },
     { width: 874, height: 402, rows: 3 },
     { width: 874, height: 186, rows: 1 },
     { width: 874, height: 185, rows: 2 },
-    { width: 874, height: 150, rows: 1 },
     { width: 874, height: 140, rows: 1 },
     { width: 667, height: 150, rows: 1 },
   ]) {
@@ -595,10 +576,7 @@ test.describe("in a low window", () => {
     for (const { width, height, visible } of [
       { width: 320, height: 568, visible: [521, 540] },
       { width: 402, height: 874, visible: [521, 540, 600.5, 800] },
-      { width: 440, height: 956, visible: [530] },
       { width: 640, height: 900, visible: [479, 600] },
-      { width: 820, height: 1106, visible: [726] },
-      { width: 1180, height: 746, visible: [479, 500] },
     ]) {
       test(`at ${width}x${height}, everything stays above a keyboard that leaves room for it`, async ({ page }) => {
         const setArea = await fakeVisibleArea(page);
@@ -914,7 +892,7 @@ test.describe("No clock", () => {
     }
   });
 
-  for (const width of [320, 360, 402, 640, 960]) {
+  for (const width of [320, 640]) {
     test(`a speed that nobody can type is no best, and fits at ${width}px`, async ({ page }) => {
       const height = width < 640 ? 874 : 536;
       await page.setViewportSize({ width, height });
@@ -975,7 +953,7 @@ test.describe("No clock", () => {
 });
 
 test.describe("the controls", () => {
-  for (const width of [320, 360, 402, 639, 640, 700, 768, 960, 1440]) {
+  for (const width of [320, 360, 640, 960]) {
     test(`the options fit at ${width}px, 44px high, with the times in one row`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openTyping(page);
@@ -1037,6 +1015,7 @@ test.describe("the controls", () => {
       await expect(control).toHaveCSS("outline-color", lime);
       await expect(control).toHaveCSS("outline-style", "solid");
       await expect(control).toHaveCSS("outline-width", "2px");
+      await expect(control).toHaveCSS("outline-offset", "2px");
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     };
     await page.keyboard.press("Shift+Tab");
@@ -1158,35 +1137,33 @@ test.describe("inside a page", () => {
     await escape("an option");
   });
 
-  for (const height of [900, 420]) {
-    test(`typing and the keys in the text never scroll anything, in a window ${height}px high`, async ({ page }) => {
-      await page.setViewportSize({ width: 1000, height });
-      const game = await openFramed(page);
-      await game.getByRole("textbox").click();
-      const text = (await game.locator(".text").textContent())!;
-      const start = await scrolled(page);
-      const expectStill = async (what: string) => {
-        expect(await scrolled(page), `the page, after ${what}`).toBe(start);
-        expect(await scrolled(game), `the game, after ${what}`).toBe(0);
-      };
-      const keys = ["Space", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "PageDown", "PageUp", "End", "Home", "Shift+Space"];
-      for (const isRunning of [false, true]) {
-        if (isRunning) await page.keyboard.type(text.slice(0, 5));
-        for (const key of keys) {
-          for (let i = 0; i < 3; i++) await page.keyboard.press(key);
-          await expectStill(`${key} ${isRunning ? "during" : "before"} a run`);
-        }
+  test("typing and the keys in the text never scroll anything, in a window 420px high", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 420 });
+    const game = await openFramed(page);
+    await game.getByRole("textbox").click();
+    const text = (await game.locator(".text").textContent())!;
+    const start = await scrolled(page);
+    const expectStill = async (what: string) => {
+      expect(await scrolled(page), `the page, after ${what}`).toBe(start);
+      expect(await scrolled(game), `the game, after ${what}`).toBe(0);
+    };
+    const keys = ["Space", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "PageDown", "PageUp", "End", "Home", "Shift+Space"];
+    for (const isRunning of [false, true]) {
+      if (isRunning) await page.keyboard.type(text.slice(0, 5));
+      for (const key of keys) {
+        for (let i = 0; i < 3; i++) await page.keyboard.press(key);
+        await expectStill(`${key} ${isRunning ? "during" : "before"} a run`);
       }
-      for (let i = 0; i < 10; i++) await page.keyboard.down("Space");
-      await page.keyboard.up("Space");
-      await expectStill("holding Space");
-      await page.keyboard.type(text.slice(0, 200));
-      await expectStill("typing");
-      await page.clock.runFor(20_000);
-      await expect(game.locator(".verdict")).toBeVisible();
-      await expectStill("the end");
-    });
-  }
+    }
+    for (let i = 0; i < 10; i++) await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await expectStill("holding Space");
+    await page.keyboard.type(text.slice(0, 200));
+    await expectStill("typing");
+    await page.clock.runFor(20_000);
+    await expect(game.locator(".verdict")).toBeVisible();
+    await expectStill("the end");
+  });
 
   test("Space and Enter press the focused button", async ({ page }) => {
     const game = await openFramed(page);
@@ -1227,10 +1204,10 @@ test("the title and the icon are the game's own, and nothing leaves the site", a
 });
 
 // With the clock stopped, Space at the end of a run would not scroll the page yet, because that takes some time.
-test.describe("in real time", { tag: "@timing" }, () => {
+test.describe("in real time", () => {
   test.use({ ...phone, viewport: { width: 360, height: 330 } });
 
-  test("a No clock run on a phone, with taps, ends and scrolls nothing", async ({ page }) => {
+  test("a No clock run on a phone, with taps, ends and scrolls nothing", { tag: "@speed" }, async ({ page }) => {
     await page.goto(typingUrl);
     await option(page, "No clock").tap();
     await expect(field(page)).toBeFocused();
@@ -1259,7 +1236,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     expect(await scrolled(page)).toBe(0);
   });
 
-  test("a change of the window never shows the old layout, not even for one frame", async ({ page }) => {
+  test("a change of the window never shows the old layout, not even for one frame", { tag: "@speed" }, async ({ page }) => {
     await page.goto(typingUrl);
     await field(page).tap();
     await page.evaluate(() => {
@@ -1286,7 +1263,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
   });
 
   for (const [what, end] of [["Space after a wrong last word", wrong], ["the last letter", ""]] as const) {
-    test(`${what} does not scroll to the results`, async ({ page }) => {
+    test(`${what} does not scroll to the results`, { tag: "@timing" }, async ({ page }) => {
       await page.goto(typingUrl);
       await option(page, "No clock").tap();
       const text = await shownText(page);

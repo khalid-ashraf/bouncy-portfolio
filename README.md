@@ -19,8 +19,8 @@ pnpm install
 | `pnpm preview` | Serves the last build |
 | `pnpm check` | Checks the types |
 | `pnpm test` | Runs the browser tests against the last build |
-| `pnpm test:all` | Runs the same tests, up to four at once, and then the ones tagged `@timing` alone |
-| `pnpm verify` | Runs the type check, the build and all tests, and stops at the first failure. If the same files already passed in the last 12 hours, it only builds. `pnpm verify --fresh` always runs everything |
+| `pnpm test:all` | Runs the same tests in three parts: the ones without a tag, then the ones that depend on real time (`@timing`), both up to four at once, and then the ones that measure speed or smoothness (`@speed`) alone |
+| `pnpm verify` | Runs the type check, the build and all tests, and stops at the first part that fails. It shows only the failures and the totals. If the same files already passed in the last 12 hours, it only builds. `pnpm verify --fresh` always runs everything |
 | `pnpm build:demos` | Rebuilds the playable projects in `public/demos/`. Needs their repos next to this one, in `../react/` and `../prac/`. Run it again after changing the colours, fonts or focus ring in `global.css` |
 | `pnpm screenshots` | Takes the pictures of the projects in `src/assets/projects/` again. Needs the built 3D portfolio in `../3d_porfolio/dist` and an internet connection for its font |
 

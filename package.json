@@ -14,7 +14,7 @@
     "build:demos": "node scripts/build-demos.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "test": "playwright test",
-    "test:all": "playwright test --config playwright.parallel.config.ts && playwright test --grep @timing",
+    "test:all": "playwright test --config playwright.parallel.config.ts --grep-invert \"@timing|@speed\" && playwright test --config playwright.parallel.config.ts --grep @timing && playwright test --grep @speed",
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {

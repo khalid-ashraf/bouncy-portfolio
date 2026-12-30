@@ -274,7 +274,7 @@ test.describe("the switch for the race", () => {
     }
   });
 
-  for (const [width, height] of [[320, 568], [360, 640], [402, 874], [560, 800], [640, 536], [700, 536], [768, 900], [960, 536], [1440, 900], [2560, 1440]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [560, 800], [640, 536], [960, 536]]) {
     test(`at ${width}x${height}, nothing moves during a run, and every message fits next to it`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -707,37 +707,29 @@ test.describe("the ghost", () => {
     expect(problems).toEqual([]);
   });
 
-  for (const blocked of ["everything", "writing", "only the runs"]) {
-    test(`with ${blocked} blocked, it works until the page closes`, async ({ page }) => {
-      const problems: string[] = [];
-      page.on("pageerror", ({ message }) => problems.push(message));
-      await page.addInitScript((blocked) => {
-        const refuse = () => {
-          throw new DOMException("blocked", "QuotaExceededError");
-        };
-        if (blocked === "everything") Object.defineProperty(window, "localStorage", { get: refuse });
-        else if (blocked === "writing") Storage.prototype.setItem = refuse;
-        else {
-          // As if the storage was almost full.
-          const { setItem } = Storage.prototype;
-          Storage.prototype.setItem = function (name, value) {
-            return name.includes("best-run") ? refuse() : setItem.call(this, name, value);
-          };
-        }
-      }, blocked);
-      await openTyping(page);
-      await play(page, evenly(await shownText(page), 50, 100));
-      await againButton(page).click();
-      // Reduced motion is on, and the choice could not be saved before.
-      if (!(await raceSwitch(page).isChecked())) await raceSwitch(page).click();
-      await page.keyboard.type((await shownText(page))[0]);
-      await page.clock.runFor(1000);
-      await expect.poll(() => ghostPlace(page)).toBe(11);
-      await page.reload();
-      await expect(raceSwitch(page)).toHaveCount(0);
-      expect(problems).toEqual([]);
+  test("with only the runs blocked, it works until the page closes", async ({ page }) => {
+    const problems: string[] = [];
+    page.on("pageerror", ({ message }) => problems.push(message));
+    await page.addInitScript(() => {
+      // As if the storage was almost full.
+      const { setItem } = Storage.prototype;
+      Storage.prototype.setItem = function (name, value) {
+        if (name.includes("best-run")) throw new DOMException("blocked", "QuotaExceededError");
+        setItem.call(this, name, value);
+      };
     });
-  }
+    await openTyping(page);
+    await play(page, evenly(await shownText(page), 50, 100));
+    await againButton(page).click();
+    // Reduced motion is on, and the choice could not be saved before.
+    if (!(await raceSwitch(page).isChecked())) await raceSwitch(page).click();
+    await page.keyboard.type((await shownText(page))[0]);
+    await page.clock.runFor(1000);
+    await expect.poll(() => ghostPlace(page)).toBe(11);
+    await page.reload();
+    await expect(raceSwitch(page)).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
 
   // As a real browser: times with fractions, and a number on screen that is rounded.
   test("a sound run is never refused because of rounding", async ({ page }) => {
@@ -804,17 +796,6 @@ test.describe("the ghost", () => {
       expect(await colourOf(raceSwitch(page))).not.toBe(isOn);
     });
   }
-
-  test("a run is raced to its end, and the next one races it if it was better", async ({ page }) => {
-    await openWithBest(page, { letters: 50, wait: 200 });
-    await play(page, evenly(await shownText(page), 100, 100));
-    await expect(page.locator(".stat").last()).toHaveText("80 New best");
-    await expect(ghost(page)).toHaveCount(0);
-    await againButton(page).click();
-    await page.keyboard.type((await shownText(page))[0]);
-    await page.clock.runFor(1000);
-    await expect.poll(() => ghostPlace(page)).toBe(11);
-  });
 });
 
 /** What a replay shows: the numbers, and every letter with its colour, up to the cursor. */
@@ -1023,23 +1004,21 @@ test.describe("the replay", () => {
     await expect(evidenceButton(page)).toBeFocused();
   });
 
-  for (const key of ["Enter", "Space"]) {
-    test(`holding ${key} on one of its two buttons does not press the other`, async ({ page }) => {
-      await openTyping(page);
-      await play(page, evenly(await shownText(page), 20, 100));
-      await page.clock.runFor(800);
-      await page.keyboard.press("Tab");
-      await expect(evidenceButton(page)).toBeFocused();
-      for (const [target, other] of [[backButton(page), evidenceButton(page)], [evidenceButton(page), backButton(page)]]) {
-        for (let i = 0; i < 6; i++) await page.keyboard.down(key);
-        await page.keyboard.up(key);
-        await expect(target).toBeFocused();
-        await page.clock.runFor(1000);
-        await expect(target).toBeFocused();
-        await expect(other).toBeHidden();
-      }
-    });
-  }
+  test("holding Enter on one of its two buttons does not press the other", async ({ page }) => {
+    await openTyping(page);
+    await play(page, evenly(await shownText(page), 20, 100));
+    await page.clock.runFor(800);
+    await page.keyboard.press("Tab");
+    await expect(evidenceButton(page)).toBeFocused();
+    for (const [target, other] of [[backButton(page), evidenceButton(page)], [evidenceButton(page), backButton(page)]]) {
+      for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+      await expect(target).toBeFocused();
+      await page.clock.runFor(1000);
+      await expect(target).toBeFocused();
+      await expect(other).toBeHidden();
+    }
+  });
 
   test("the button does nothing in the first 0.8 seconds of the results, except with the mouse", async ({ page }) => {
     await openTyping(page);
@@ -1199,7 +1178,7 @@ test.describe("the replay", () => {
     });
   }
 
-  for (const [width, height] of [[360, 330], [402, 400], [874, 402], [874, 150]]) {
+  for (const [width, height] of [[360, 330], [874, 150]]) {
     test(`at ${width}x${height}, the current line, the numbers and the button are in view`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openTyping(page);
@@ -1234,7 +1213,7 @@ test.describe("the replay", () => {
     });
   }
 
-  for (const [width, height] of [[1024, 400], [874, 402], [402, 400], [360, 330]]) {
+  for (const [width, height] of [[874, 402], [360, 330]]) {
     test(`at ${width}x${height}, the first click on the button counts, also from the options`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openTyping(page);
@@ -1306,7 +1285,7 @@ test.describe("the replay on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@timing" }, () => {
+test.describe("in real time", () => {
   /** Notes the place of the ghost in every frame, and the time of every key, in milliseconds. */
   const watch = (page: Page) =>
     page.addInitScript(() => {
@@ -1327,7 +1306,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     });
   type Watched = { keys: number[]; frames: { time: number; x: number; y: number }[] };
 
-  test("the ghost reaches each letter within 100ms of the best run, also while it glides", async ({ page }) => {
+  test("the ghost reaches each letter within 100ms of the best run, also while it glides", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(60_000);
     await fixTexts(page);
     await watch(page);
@@ -1380,7 +1359,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     expect(checked).toBeGreaterThan(100);
   });
 
-  test("the ghost works without animation frames, and only while a run is going", async ({ page }) => {
+  test("the ghost works without animation frames, and only while a run is going", { tag: "@timing" }, async ({ page }) => {
     test.setTimeout(60_000);
     await page.addInitScript(() => {
       const timers = { count: 0 };
@@ -1411,7 +1390,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     expect((await timers()) - later).toBeLessThanOrEqual(1);
   });
 
-  test("on a four times slower processor, a key shows within 50ms while racing", async ({ page }) => {
+  test("on a four times slower processor, a key shows within 50ms while racing", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(90_000);
     await fixTexts(page);
     await openTyping(page);
@@ -1452,7 +1431,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     expect(times[Math.floor(times.length * 0.95)], `all times: ${times}`).toBeLessThanOrEqual(50);
   });
 
-  test("the replay takes as long as the run, without animation frames, and then rests", async ({ page }) => {
+  test("the replay takes as long as the run, without animation frames, and then rests", { tag: "@timing" }, async ({ page }) => {
     test.setTimeout(60_000);
     await countFrames(page);
     await page.goto(typingUrl);

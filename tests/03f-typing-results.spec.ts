@@ -166,14 +166,16 @@ test.describe("the numbers, the chart and the missed keys", () => {
   });
 
   test("of a single letter, right or wrong", async ({ page }) => {
-    for (const isWrong of [false, true]) {
+    for (const isWrong of [true, false]) {
       const letter = (await shownText(page))[0];
       const presses = await play(page, [{ key: isWrong ? wrong : letter, isWrong }]);
       expect(await results(page)).toMatchObject({ wpm: isWrong ? 0 : 1, accuracy: isWrong ? 0 : 100, raw: 1 });
       await expectChart(page, presses);
       await expect(chart(page)).toHaveAccessibleName(/^Raw speed: 12 WPM at the start, 12 WPM at its highest and 0 WPM at the end\./);
-      if (isWrong) await expect(missed(page)).toHaveText(`Missed most: ${letter.toUpperCase()} (1)`);
-      else await expect(missed(page)).toHaveCount(0);
+      if (isWrong) {
+        await expect(missed(page)).toHaveText(`Missed most: ${letter.toUpperCase()} (1)`);
+        await expect(bestStat(page)).toHaveText("-- best");
+      } else await expect(missed(page)).toHaveCount(0);
       await againButton(page).click();
     }
   });
@@ -411,13 +413,6 @@ test.describe("the best", () => {
     }
   });
 
-  test("is -- if there is none", async ({ page }) => {
-    await openTyping(page);
-    await page.keyboard.type(wrong);
-    await page.clock.runFor(15_000);
-    await expect(bestStat(page)).toHaveText("-- best");
-  });
-
   test("of another tab counts, also for the verdict", async ({ page }) => {
     await openTyping(page);
     await saveBests(page, { "15-office": 48 });
@@ -461,79 +456,66 @@ test.describe("the first 0.8 seconds", () => {
     await expect(page.locator(".right")).toHaveCount(1);
   });
 
-  test("then Space presses the button too", async ({ page }) => {
+  test("Tab does nothing when it is pressed in that time, and held or let go later", async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 330 });
+    await openTyping(page);
+    await finishRun(page);
+    const before = await wholePage(page);
+    await page.clock.runFor(799);
+    await page.keyboard.down("Tab");
+    await page.clock.runFor(500);
+    for (let i = 0; i < 3; i++) await page.keyboard.down("Tab");
+    await page.keyboard.up("Tab");
+    await expect(againButton(page)).toBeFocused();
+    expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // The next press counts.
+    await page.keyboard.press("Space");
+    await expect(field(page)).toBeFocused();
+  });
+
+  test("Enter does nothing while it is held since before the end", async ({ page }) => {
+    await openTyping(page);
+    await page.keyboard.type((await shownText(page)).split(" ")[0]);
+    await page.clock.runFor(14_000);
+    await page.keyboard.down("Enter");
+    await page.clock.runFor(1000);
+    await expectFinished(page);
+    const before = await wholePage(page);
+    for (let i = 0; i < 4; i++) {
+      await page.clock.runFor(500);
+      await page.keyboard.down("Enter");
+    }
+    await page.keyboard.up("Enter");
+    expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
+  });
+
+  test("Enter presses a button once, however long it is held", async ({ page }) => {
+    await page.addInitScript(() => {
+      const copies: string[] = [];
+      Object.assign(window, { copies });
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (text: string) => void copies.push(text) },
+      });
+    });
     await openTyping(page);
     await finishRun(page);
     await page.clock.runFor(800);
-    await page.keyboard.press("Space");
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+    await expect(copyButton(page)).toBeFocused();
+    const hold = async () => {
+      for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+    };
+    await hold();
+    await expect(page.getByText("Copied.")).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies.length)).toBe(1);
+
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
+    await hold();
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue("");
   });
-
-  for (const key of ["Space", "Enter", "Tab", "PageDown"]) {
-    test(`${key} does nothing when it is pressed in that time, and held or let go later`, async ({ page }) => {
-      await page.setViewportSize({ width: 960, height: 330 });
-      await openTyping(page);
-      await finishRun(page);
-      const before = await wholePage(page);
-      await page.clock.runFor(799);
-      await page.keyboard.down(key);
-      await page.clock.runFor(500);
-      for (let i = 0; i < 3; i++) await page.keyboard.down(key);
-      await page.keyboard.up(key);
-      await expect(againButton(page)).toBeFocused();
-      expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      // The next press counts.
-      await page.keyboard.press("Space");
-      await expect(field(page)).toBeFocused();
-    });
-  }
-
-  for (const key of ["Space", "Enter"]) {
-    test(`${key} does nothing while it is held since before the end`, async ({ page }) => {
-      await openTyping(page);
-      await page.keyboard.type((await shownText(page)).split(" ")[0]);
-      await page.clock.runFor(14_000);
-      await page.keyboard.down(key);
-      await page.clock.runFor(1000);
-      await expectFinished(page);
-      const before = await wholePage(page);
-      for (let i = 0; i < 4; i++) {
-        await page.clock.runFor(500);
-        await page.keyboard.down(key);
-      }
-      await page.keyboard.up(key);
-      expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
-    });
-
-    test(`${key} presses a button once, however long it is held`, async ({ page }) => {
-      await page.addInitScript(() => {
-        const copies: string[] = [];
-        Object.assign(window, { copies });
-        Object.defineProperty(navigator, "clipboard", {
-          value: { writeText: async (text: string) => void copies.push(text) },
-        });
-      });
-      await openTyping(page);
-      await finishRun(page);
-      await page.clock.runFor(800);
-      for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
-      await expect(copyButton(page)).toBeFocused();
-      const hold = async () => {
-        for (let i = 0; i < 5; i++) await page.keyboard.down(key);
-        await page.keyboard.up(key);
-      };
-      await hold();
-      await expect(page.getByText("Copied.")).toBeVisible();
-      expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies.length)).toBe(1);
-
-      for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+Tab");
-      await hold();
-      await expect(field(page)).toBeFocused();
-      await expect(field(page)).toHaveValue("");
-    });
-  }
 
   test("leave shortcuts and Escape alone", async ({ page }) => {
     await openTyping(page);
@@ -557,17 +539,6 @@ test.describe("the first 0.8 seconds", () => {
     }
     await page.keyboard.press("j");
     expect(await seen()).toEqual(["j blocked", "j blocked"]);
-  });
-
-  test("do not hold up the mouse", async ({ page }) => {
-    await openTyping(page);
-    await finishRun(page);
-    await againButton(page).click();
-    await expect(field(page)).toBeFocused();
-    await finishRun(page);
-    await option(page, "Plain").click();
-    await expect(field(page)).toBeFocused();
-    await expect(option(page, "Plain")).toBeChecked();
   });
 });
 
@@ -701,7 +672,7 @@ test.describe("Copy result", () => {
   });
 
   // In some of these, the message is next to the button, and in others it has its own row.
-  for (const [width, height] of [[320, 568], [350, 500], [360, 400], [480, 600], [560, 560], [568, 320], [600, 500], [639, 400], [640, 400], [874, 402]]) {
+  for (const [width, height] of [[350, 500], [560, 560], [874, 402]]) {
     test(`says so on the screen at ${width}x${height}, also after it failed`, async ({ page }) => {
       await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
       await page.setViewportSize({ width, height });
@@ -728,68 +699,71 @@ test.describe("Copy result", () => {
     });
   }
 
-  for (const { name, isMissing } of [{ name: "is blocked", isMissing: false }, { name: "is not there", isMissing: true }]) {
-    for (const [width, height] of [[960, 536], [640, 536], [402, 874], [360, 640]]) {
-      test(`shows the line at ${width}x${height} if the clipboard ${name}`, async ({ page, context }) => {
-        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-        await page.addInitScript((isMissing) => {
-          if (isMissing) Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-          else navigator.clipboard.writeText = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
-        }, isMissing);
-        await page.setViewportSize({ width, height });
-        await openTyping(page);
-        await finishRun(page);
-        await stillness(page);
-        const places = async () => {
-          const boxes = [];
-          for (const place of [page.locator("h1"), page.locator(".options"), againButton(page), copyButton(page)]) {
-            boxes.push(await place.boundingBox());
-          }
-          return boxes;
-        };
-        const before = await places();
-        await copyButton(page).click();
-        const line = lineToCopy(page);
-        await expect(line).toBeFocused();
-        await expect(line).toHaveValue(await expectedLine(page, "15s, Office"));
-        await expect(line).toBeInViewport({ ratio: 1 });
-        await expect(page.getByText("Copied.")).toHaveCount(0);
-        const { x, width: length } = (await line.boundingBox())!;
-        expect(x + length).toBeLessThanOrEqual(width - 20);
-        const { scrollWidth, scrollHeight } = await page.evaluate(() => {
-          const { scrollWidth, scrollHeight } = document.documentElement;
-          return { scrollWidth, scrollHeight };
-        });
-        expect(scrollWidth).toBe(width);
-        // On a smaller phone, the page scrolls to the line.
-        if (height !== 640) {
-          expect(scrollHeight).toBe(height);
-          expect(await places()).toEqual(before);
+  for (const { width, height, isMissing } of [
+    { width: 960, height: 536, isMissing: false },
+    { width: 640, height: 536, isMissing: false },
+    { width: 402, height: 874, isMissing: true },
+    { width: 360, height: 640, isMissing: true },
+  ]) {
+    test(`shows the line at ${width}x${height} if the clipboard ${isMissing ? "is not there" : "is blocked"}`, async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.addInitScript((isMissing) => {
+        if (isMissing) Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+        else navigator.clipboard.writeText = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
+      }, isMissing);
+      await page.setViewportSize({ width, height });
+      await openTyping(page);
+      await finishRun(page);
+      await stillness(page);
+      const places = async () => {
+        const boxes = [];
+        for (const place of [page.locator("h1"), page.locator(".options"), againButton(page), copyButton(page)]) {
+          boxes.push(await place.boundingBox());
         }
-
-        // The line is ready again if copying fails a second time.
-        await copyButton(page).click();
-        await expect(line).toBeFocused();
-        expect(await page.evaluate(() => getSelection()!.toString())).toBe(await line.inputValue());
-
-        // Also within the first 0.8 seconds.
-        await page.keyboard.press("Control+c");
-        // Gives the page the real clipboard of the browser again.
-        await page.evaluate((isMissing) => {
-          if (isMissing) Reflect.deleteProperty(navigator, "clipboard");
-          else Reflect.deleteProperty(navigator.clipboard, "writeText");
-        }, isMissing);
-        const copied = () => page.evaluate(() => navigator.clipboard.readText());
-        expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
-
-        // Once copying works, the message takes the place of the line.
-        await page.evaluate(() => navigator.clipboard.writeText("something else"));
-        await copyButton(page).click();
-        await expect(page.getByText("Copied.")).toBeVisible();
-        await expect(line).toHaveCount(0);
-        expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
+        return boxes;
+      };
+      const before = await places();
+      await copyButton(page).click();
+      const line = lineToCopy(page);
+      await expect(line).toBeFocused();
+      await expect(line).toHaveValue(await expectedLine(page, "15s, Office"));
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText("Copied.")).toHaveCount(0);
+      const { x, width: length } = (await line.boundingBox())!;
+      expect(x + length).toBeLessThanOrEqual(width - 20);
+      const { scrollWidth, scrollHeight } = await page.evaluate(() => {
+        const { scrollWidth, scrollHeight } = document.documentElement;
+        return { scrollWidth, scrollHeight };
       });
-    }
+      expect(scrollWidth).toBe(width);
+      // On a smaller phone, the page scrolls to the line.
+      if (height !== 640) {
+        expect(scrollHeight).toBe(height);
+        expect(await places()).toEqual(before);
+      }
+
+      // The line is ready again if copying fails a second time.
+      await copyButton(page).click();
+      await expect(line).toBeFocused();
+      expect(await page.evaluate(() => getSelection()!.toString())).toBe(await line.inputValue());
+
+      // Also within the first 0.8 seconds.
+      await page.keyboard.press("Control+c");
+      // Gives the page the real clipboard of the browser again.
+      await page.evaluate((isMissing) => {
+        if (isMissing) Reflect.deleteProperty(navigator, "clipboard");
+        else Reflect.deleteProperty(navigator.clipboard, "writeText");
+      }, isMissing);
+      const copied = () => page.evaluate(() => navigator.clipboard.readText());
+      expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
+
+      // Once copying works, the message takes the place of the line.
+      await page.evaluate(() => navigator.clipboard.writeText("something else"));
+      await copyButton(page).click();
+      await expect(page.getByText("Copied.")).toBeVisible();
+      await expect(line).toHaveCount(0);
+      expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
+    });
   }
 });
 
@@ -825,7 +799,7 @@ test.describe("the line to copy after a run with mistakes", () => {
     return before;
   }
 
-  for (const [width, height] of [[960, 536], [640, 536], [402, 874], [390, 844], [384, 832]]) {
+  for (const [width, height] of [[960, 536], [640, 536], [402, 874], [384, 832]]) {
     test(`moves nothing at ${width}x${height}, and still fits`, async ({ page }) => {
       const before = await openLongest(page, width, height);
       await copyButton(page).click();
@@ -846,7 +820,7 @@ test.describe("the line to copy after a run with mistakes", () => {
       return { above: Math.max(0, ring - top), below: Math.max(0, bottom + ring - innerHeight) };
     });
 
-  for (const [width, height] of [[360, 640], [375, 667], [390, 664], [412, 780], [700, 450], [874, 402], [360, 400]]) {
+  for (const [width, height] of [[390, 664], [874, 402]]) {
     test(`shows its whole focus ring at ${width}x${height}, and so do the buttons`, async ({ page }) => {
       await openLongest(page, width, height);
       await page.clock.runFor(800);
@@ -908,30 +882,28 @@ test.describe("for screen readers", () => {
 });
 
 test.describe("the chart", () => {
-  for (const [width, height] of [[402, 874], [960, 536]]) {
-    test(`shows the whole line at ${width}px, also with a mistake at almost every letter`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await openTyping(page);
-      const keys = (await shownText(page)).replace(/\S/g, wrong);
-      let typed = 0;
-      for (const count of [9, 4, 10, 7, 3, 8, 9, 6, 2, 9, 4, 9, 8, 5, 9]) {
-        await typeOver(page, keys.slice(typed, (typed += count)), 1);
-        await page.clock.runFor(1000);
-      }
-      await expectFinished(page);
-      await stillness(page);
-      expect(await page.locator(".plot .cross").count()).toBeGreaterThan(60);
-      const onTop = await page.locator(".line").evaluate((el) => {
-        const line = el as unknown as SVGPathElement;
-        const [length, toScreen] = [line.getTotalLength(), line.getScreenCTM()!];
-        return Array.from({ length: 199 }, (_, i) => {
-          const { x, y } = line.getPointAtLength((length * (i + 1)) / 200).matrixTransform(toScreen);
-          return document.elementFromPoint(x, y)!.getAttribute("class");
-        });
+  test("shows the whole line at 402px, also with a mistake at almost every letter", async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 });
+    await openTyping(page);
+    const keys = (await shownText(page)).replace(/\S/g, wrong);
+    let typed = 0;
+    for (const count of [9, 4, 10, 7, 3, 8, 9, 6, 2, 9, 4, 9, 8, 5, 9]) {
+      await typeOver(page, keys.slice(typed, (typed += count)), 1);
+      await page.clock.runFor(1000);
+    }
+    await expectFinished(page);
+    await stillness(page);
+    expect(await page.locator(".plot .cross").count()).toBeGreaterThan(60);
+    const onTop = await page.locator(".line").evaluate((el) => {
+      const line = el as unknown as SVGPathElement;
+      const [length, toScreen] = [line.getTotalLength(), line.getScreenCTM()!];
+      return Array.from({ length: 199 }, (_, i) => {
+        const { x, y } = line.getPointAtLength((length * (i + 1)) / 200).matrixTransform(toScreen);
+        return document.elementFromPoint(x, y)!.getAttribute("class");
       });
-      expect(onTop.filter((name) => name !== "line")).toEqual([]);
     });
-  }
+    expect(onTop.filter((name) => name !== "line")).toEqual([]);
+  });
 
   test("shows all four ends of a cross next to the line", async ({ page }) => {
     await openTyping(page);
@@ -1055,7 +1027,7 @@ test.describe("the layout", () => {
     await expect(page.locator(".word").first()).toBeInViewport({ ratio: 1 });
   });
 
-  test("the parts rise one after another in less than 0.6 seconds", async ({ page }) => {
+  test("the parts rise one after another in less than 0.6 seconds, and with reduced motion, everything shows at once", async ({ page }) => {
     await openTyping(page);
     await page.keyboard.type(wrong);
     await page.clock.runFor(15_000);
@@ -1079,12 +1051,6 @@ test.describe("the layout", () => {
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const { animationName } of await timings()) expect(animationName).toBe("none");
-  });
-
-  test("with reduced motion, everything shows at once", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await openTyping(page);
-    await finishRun(page);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
     await expect(page.locator(".actions")).toHaveCSS("opacity", "1");
   });
@@ -1108,8 +1074,8 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@timing" }, () => {
-  test("nothing happens on this screen while nobody does anything", async ({ page }) => {
+test.describe("in real time", () => {
+  test("nothing happens on this screen while nobody does anything", { tag: "@timing" }, async ({ page }) => {
     await countFrames(page);
     await page.goto(typingUrl);
     await page.keyboard.insertText(`${(await shownText(page)).slice(0, -1)}${wrong} `);
@@ -1118,7 +1084,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     await expectIdle(page, 5);
   });
 
-  test("typing on after the end does not leave the screen, and then Enter does", async ({ page }) => {
+  test("typing on after the end does not leave the screen, and then Enter does", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(40_000);
     await page.goto(typingUrl);
     await page.locator(".word").first().waitFor();

@@ -5,8 +5,9 @@ const url = "http://localhost:4329";
 export default defineConfig({
   testDir: "tests",
   forbidOnly: !!process.env.CI,
-  // Parallel tests would distort the physics timing. "pnpm test:all" runs the tests without
-  // the @timing tag in parallel first, and then the ones with it alone.
+  // One at a time, because other tests would distort what the ones with the @speed tag measure.
+  // "pnpm test:all" runs the tests without a tag first, then the ones that depend on real time
+  // (@timing), both several at once, and then the ones that measure speed (@speed) alone.
   workers: 1,
   retries: 0,
   reporter: "list",

@@ -543,7 +543,7 @@ test.describe("the cursor", () => {
   });
 
   for (const width of [402, 1440]) {
-    test(`stays on the middle line while the rows slide at ${width}px`, { tag: "@timing" }, async ({ page }) => {
+    test(`stays on the middle line while the rows slide at ${width}px`, { tag: "@speed" }, async ({ page }) => {
       await page.setViewportSize({ width, height: 874 });
       await fixTexts(page);
       await page.goto(typingUrl);
@@ -646,7 +646,7 @@ test.describe("the clock", () => {
     });
   }
 
-  test("a run in real time shows the numbers and ends", { tag: "@timing" }, async ({ page }) => {
+  test("a run in real time shows the numbers and ends", { tag: "@speed" }, async ({ page }) => {
     test.setTimeout(40_000);
     await page.goto(typingUrl);
     await expect(page.locator(".word").first()).toBeVisible();
@@ -1203,7 +1203,7 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test.describe("the work for the browser", { tag: "@timing" }, () => {
+test.describe("the work for the browser", { tag: "@speed" }, () => {
   test("nothing happens without focus, after a cancelled run", async ({ page }) => {
     await countFrames(page);
     await page.goto(typingUrl);

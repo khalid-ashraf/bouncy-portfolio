@@ -1285,7 +1285,7 @@ test.describe("the replay on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@timing" }, () => {
+test.describe("in real time", { tag: "@speed" }, () => {
   /** Notes the place of the ghost in every frame, and the time of every key, in milliseconds. */
   const watch = (page: Page) =>
     page.addInitScript(() => {

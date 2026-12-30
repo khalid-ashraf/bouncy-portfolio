@@ -73,7 +73,7 @@ test("text without a key press, some time after Shift, starts a run of the full 
   expect(await results(page)).toMatchObject({ wpm: 4, accuracy: 100, length: 15 });
 });
 
-test("the main thread rests while nobody types", { tag: "@timing" }, async ({ page }) => {
+test("the main thread rests while nobody types", { tag: "@speed" }, async ({ page }) => {
   await countFrames(page);
   await page.goto(url);
   await typingWords(page).first().waitFor();

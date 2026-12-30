@@ -1074,7 +1074,7 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test.describe("in real time", { tag: "@timing" }, () => {
+test.describe("in real time", { tag: "@speed" }, () => {
   test("nothing happens on this screen while nobody does anything", async ({ page }) => {
     await countFrames(page);
     await page.goto(typingUrl);

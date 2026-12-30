@@ -1204,10 +1204,10 @@ test("the title and the icon are the game's own, and nothing leaves the site", a
 });
 
 // With the clock stopped, Space at the end of a run would not scroll the page yet, because that takes some time.
-test.describe("in real time", { tag: "@timing" }, () => {
+test.describe("in real time", () => {
   test.use({ ...phone, viewport: { width: 360, height: 330 } });
 
-  test("a No clock run on a phone, with taps, ends and scrolls nothing", async ({ page }) => {
+  test("a No clock run on a phone, with taps, ends and scrolls nothing", { tag: "@speed" }, async ({ page }) => {
     await page.goto(typingUrl);
     await option(page, "No clock").tap();
     await expect(field(page)).toBeFocused();
@@ -1236,7 +1236,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
     expect(await scrolled(page)).toBe(0);
   });
 
-  test("a change of the window never shows the old layout, not even for one frame", async ({ page }) => {
+  test("a change of the window never shows the old layout, not even for one frame", { tag: "@speed" }, async ({ page }) => {
     await page.goto(typingUrl);
     await field(page).tap();
     await page.evaluate(() => {
@@ -1263,7 +1263,7 @@ test.describe("in real time", { tag: "@timing" }, () => {
   });
 
   for (const [what, end] of [["Space after a wrong last word", wrong], ["the last letter", ""]] as const) {
-    test(`${what} does not scroll to the results`, async ({ page }) => {
+    test(`${what} does not scroll to the results`, { tag: "@timing" }, async ({ page }) => {
       await page.goto(typingUrl);
       await option(page, "No clock").tap();
       const text = await shownText(page);

@@ -48,9 +48,11 @@ const github = "https://github.com/khalid-ashraf";
 const linkedin = "https://linkedin.com/in/khalidashraf95";
 const email = "mailto:dev.ashraf95@gmail.com";
 
+const intro = "I'm Khalid, a frontend engineer. React and TypeScript, mostly. This site is for fun.";
+
 export const page = {
   title: "Khalid Ashraf, Senior UI Engineer",
-  description: "I'm Khalid, a frontend engineer. React and TypeScript, mostly. This site is for fun.",
+  description: intro,
 };
 
 export const nav: { brand: string; links: Link[] } = {
@@ -66,7 +68,7 @@ export const nav: { brand: string; links: Link[] } = {
 
 export const hero: { heading: string[]; intro: string; buttons: Link[] } = {
   heading: ["I build interfaces.", "Some of them", "bounce."],
-  intro: "I'm Khalid, a frontend engineer. React and TypeScript, mostly. This site is for fun.",
+  intro,
   buttons: [
     { label: "See the work", href: "#work" },
     { label: "GitHub", href: github },

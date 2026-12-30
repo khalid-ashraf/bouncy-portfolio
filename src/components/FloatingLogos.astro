@@ -1,0 +1,145 @@
+---
+// Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/FloatingLogos.astro
+import { siNextdotjs, siNodedotjs, siReact, siRedux, siTailwindcss, siTypescript } from "simple-icons";
+import type { LogoId } from "../content/site";
+
+const logos: { id: LogoId; path: string; color: string }[] = [
+  { id: "react", path: siReact.path, color: `#${siReact.hex}` },
+  { id: "typescript", path: siTypescript.path, color: `#${siTypescript.hex}` },
+  { id: "tailwind", path: siTailwindcss.path, color: `#${siTailwindcss.hex}` },
+  // Its own colour is black, like the page.
+  { id: "nextjs", path: siNextdotjs.path, color: "#fff" },
+  { id: "node", path: siNodedotjs.path, color: `#${siNodedotjs.hex}` },
+  { id: "redux", path: siRedux.path, color: `#${siRedux.hex}` },
+];
+---
+
+<div class="logos" aria-hidden="true">
+  {
+    logos.map(({ id, path, color }) => (
+      <span class="logo" data-logo={id}>
+        <span class="card">
+          <svg viewBox="0 0 24 24" fill={color}>
+            <path d={path} />
+          </svg>
+        </span>
+      </span>
+    ))
+  }
+</div>
+
+<style>
+  .logos {
+    position: relative;
+    pointer-events: none;
+  }
+
+  .logo {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+  }
+
+  .card {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 25%;
+    background: var(--card);
+    box-shadow: 0 12px 32px -16px #000;
+    rotate: var(--rot);
+  }
+
+  .card svg {
+    width: 56%;
+    height: 56%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card {
+      animation: logo-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+  }
+
+  @keyframes logo-in {
+    from {
+      opacity: 0;
+      transform: translateY(28px) rotate(20deg) scale(0.6);
+    }
+  }
+
+  /* Written as ranges, because a zoomed page can be 560.8px wide. */
+  @media (width <= 560px) {
+    .logos {
+      container-type: inline-size;
+      max-width: 480px;
+    }
+
+    .logos::before {
+      content: "";
+      display: block;
+      height: 38cqw;
+    }
+
+    [data-logo="react"] { --x: -3cqw; --y: 3cqw; --s: 31cqw; --rot: -14deg; }
+    [data-logo="typescript"] { --x: 26cqw; --y: 14cqw; --s: 25cqw; --rot: 9deg; }
+    [data-logo="tailwind"] { --x: 47cqw; --y: 0cqw; --s: 13cqw; --rot: 16deg; }
+    [data-logo="node"] { --x: 54cqw; --y: 23cqw; --s: 12cqw; --rot: -11deg; }
+    [data-logo="redux"] { --x: 62cqw; --y: 7cqw; --s: 13cqw; --rot: -5deg; }
+    [data-logo="nextjs"] { --x: 75cqw; --y: 14cqw; --s: 24cqw; --rot: 13deg; }
+  }
+
+  /* Foldables and tablets: one row across the page, above the headline and the phone. */
+  @media (560px < width <= 900px) {
+    .logos {
+      height: calc(var(--v) * 176);
+    }
+
+    .logo {
+      left: calc(var(--v) * var(--x));
+      top: calc(var(--v) * var(--y));
+      width: calc(var(--v) * var(--s));
+      height: calc(var(--v) * var(--s));
+    }
+
+    [data-logo="react"] { --x: -10; --y: -4; --s: 158; --rot: -14deg; }
+    [data-logo="typescript"] { --x: 134; --y: 50; --s: 118; --rot: 9deg; }
+    [data-logo="tailwind"] { --x: 262; --y: -6; --s: 66; --rot: 16deg; }
+    [data-logo="redux"] { --x: 276; --y: 92; --s: 62; --rot: -8deg; }
+    [data-logo="node"] { --x: 364; --y: 38; --s: 62; --rot: 10deg; }
+    [data-logo="nextjs"] { --x: 510; --y: -8; --s: 118; --rot: 12deg; }
+  }
+
+  @media (width > 900px) {
+    .logos {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+    }
+
+    .logo {
+      left: calc(50% + var(--u) * var(--x));
+      top: calc(var(--u) * var(--y));
+      width: calc(var(--u) * var(--s));
+      height: calc(var(--u) * var(--s));
+    }
+
+    [data-logo="react"] { --x: 104; --y: 16; --s: 162; --rot: -14deg; }
+    [data-logo="typescript"] { --x: 236; --y: 168; --s: 126; --rot: 10deg; }
+    [data-logo="tailwind"] { --x: 606; --y: 32; --s: 74; --rot: 15deg; }
+    [data-logo="nextjs"] { --x: 566; --y: 606; --s: 124; --rot: -11deg; }
+    /* The two small ones hold on to the left edge of the window. */
+    [data-logo="node"] { --x: -114; --y: 318; --s: 62; --rot: -9deg; }
+    [data-logo="redux"] { --x: -116; --y: 640; --s: 70; --rot: 12deg; }
+  }
+
+  /* The copy is wider next to the smaller window, so they move onto the window. */
+  @media (900px < width <= 1080px) {
+    [data-logo="node"] { --x: -36; --y: 304; }
+    [data-logo="redux"] { --x: -64; --y: 660; }
+  }
+</style>

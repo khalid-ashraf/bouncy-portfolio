@@ -1,0 +1,30 @@
+---
+// Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/Relay.astro
+import { story } from "../content/site";
+---
+
+<section id="story">
+  <div data-holds>
+    <h2 data-landing>
+      {story.heading.map((line) => <Fragment><span>{line}</span>{" "}</Fragment>)}
+    </h2>
+  </div>
+</section>
+
+<style>
+  section {
+    padding-top: 120px;
+  }
+
+  h2 {
+    font-size: clamp(38px, min(6vw, 10.5vh), 88px);
+  }
+
+  h2 span {
+    display: block;
+  }
+
+  h2 span + span {
+    margin-left: 0.7em;
+  }
+</style>

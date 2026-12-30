@@ -1,0 +1,141 @@
+---
+// Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/components/home/BringYourOwn.astro
+import { stack } from "../content/site";
+import Logo from "./Logo.astro";
+---
+
+<section class="stack">
+  <h2 data-letters>
+    {stack.heading.map((line) => <Fragment><span>{line}</span>{" "}</Fragment>)}
+  </h2>
+  <ul>
+    {
+      stack.tiles.map(({ logo, name, caption }) => (
+        <li>
+          <span class="tile tilt" data-swings="small">
+            <Logo id={logo} aria-hidden="true" />
+          </span>
+          <strong data-solid>{name}</strong>
+          <code data-solid>{caption}</code>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .stack {
+    /* Room for the biggest logo between the tiles and the next heading. */
+    --below: 72px;
+    padding-top: 24px;
+    /* The button goes under the tiles: 48px high, 40px below them. */
+    padding-bottom: calc(40px + 48px + var(--below));
+  }
+
+  h2 {
+    font-size: clamp(64px, 12.4vw, 184px);
+    letter-spacing: -0.06em;
+    line-height: 0.86;
+  }
+
+  h2 span {
+    display: block;
+    width: max-content;
+  }
+
+  h2 span + span {
+    margin-left: 1.32em;
+  }
+
+  ul {
+    display: flex;
+    justify-content: space-between;
+    margin: 56px -8px 0 20px;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    align-content: start;
+    /* The logos land on the names and captions, so these must not be wider than their text. */
+    justify-items: start;
+    font-size: 15px;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  code {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .tile {
+    display: grid;
+    place-items: center;
+    width: var(--s);
+    height: var(--s);
+    margin-bottom: 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 25%;
+    background: var(--card);
+  }
+
+  .tile svg {
+    width: 54%;
+    height: 54%;
+  }
+
+  li:nth-child(1) { --s: 128px; --r: -7deg; margin-top: 18px; }
+  li:nth-child(2) { --s: 96px; --r: 5deg; margin-top: 74px; }
+  li:nth-child(3) { --s: 84px; --r: -11deg; margin-top: 8px; }
+  li:nth-child(4) { --s: 112px; --r: 8deg; margin-top: 52px; }
+  li:nth-child(5) { --s: 92px; --r: -4deg; margin-top: 0; }
+  li:nth-child(6) { --s: 120px; --r: 10deg; margin-top: 44px; }
+
+  @media (900px < width <= 1080px) {
+    code {
+      font-size: 11px;
+    }
+  }
+
+  @media (width <= 900px) {
+    .stack {
+      --below: max(72px, 23.6vw - 90px);
+      padding-top: 56px;
+    }
+
+    h2 {
+      /* Smaller and looser than the source: in this font, the "y" would run into the "b" below it. */
+      font-size: 17.4vw;
+      line-height: 0.94;
+    }
+
+    h2 span + span {
+      margin-left: 0.62em;
+    }
+
+    ul {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 20px 12px;
+      margin: 36px 0 0;
+    }
+  }
+
+  @media (width <= 560px) {
+    ul {
+      grid-template-columns: repeat(2, auto);
+    }
+
+    li:nth-child(1) { --s: 100px; }
+    li:nth-child(2) { --s: 78px; margin-top: 40px; }
+    li:nth-child(3) { --s: 70px; }
+    li:nth-child(4) { --s: 86px; margin-top: 24px; }
+    li:nth-child(5) { --s: 74px; }
+    li:nth-child(6) { --s: 94px; margin-top: 16px; }
+  }
+</style>

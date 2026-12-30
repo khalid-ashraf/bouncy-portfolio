@@ -3,9 +3,8 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/inter";
 import "../styles/global.css";
+import SiteLink from "../components/SiteLink.astro";
 import { footer, nav, page } from "../content/site";
-
-const isExternal = (href: string) => href.startsWith("https:");
 ---
 
 <!doctype html>
@@ -29,13 +28,7 @@ const isExternal = (href: string) => href.startsWith("https:");
         <div class="links">
           {
             nav.links.map(({ label, href }) => (
-              <a
-                href={href}
-                target={isExternal(href) ? "_blank" : undefined}
-                rel={isExternal(href) ? "noopener noreferrer" : undefined}
-              >
-                {label}
-              </a>
+              <SiteLink href={href}>{label}</SiteLink>
             ))
           }
         </div>

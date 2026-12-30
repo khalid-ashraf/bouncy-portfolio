@@ -49,8 +49,8 @@ Before you build anything, read the task and its plan sections. Look for:
 Settle what the plan, the rules or a sensible default already answers. Ask Khalid about the rest in one message. Write everything you settled into the task, under "Settled before the build", so that every checker goes by the same answers as you. If nothing is open for him, go on without asking.
 
 ## 3. Build
-1. Read `.claude/agents/implementer.md`, and follow its "Before you build", "Build", "Save time, not checks" and "Commit". It is written for a subagent, so two things differ for you: you ask Khalid yourself instead of stopping with a report, and you push yourself, as described below.
-2. When you are done, write the requirement table from its "Report" to `.scratch/requirements.md`. Go through the task line by line. If a "Build" or "Done when" line is missing, or has no evidence, finish it before any checker starts. This is not a fix round.
+1. Read `build.md` in this skill's folder, `.claude/skills/run-task/build.md`, and follow it.
+2. When you are done, go through the task and your requirement table line by line. If a "Build" or "Done when" line is missing, or has no evidence, finish it before any checker starts. This is not a fix round.
 3. Confirm that `git status` is clean and that nothing you started is still running.
 
 ## 4. Open a draft PR
@@ -77,8 +77,8 @@ The reviews are fast and the full test is slow, so the reviews come first.
 ## Fix
 1. Get Khalid's answers first, if any finding needs one.
 2. Count the round.
-   - **Fix the findings yourself,** all in one go, the way `implementer.md` describes. Where a test can show the bug, first add one that fails.
-   - **If the same problem comes back** after you fixed it, start a new `implementer` instead, with the task number, branch, **all** findings to fix word for word, Khalid's answers, and what you tried. You had your chance, and a fresh look helps. Then compare its report with the findings.
+   - **Fix all findings yourself,** in one go, the way `build.md` describes. Where a test can show the bug, first add one that fails.
+   - **If the same problem comes back** after you fixed it, do not try the next fix yet. Write down in one sentence what your last fix assumed. Then test exactly that, with a check that would come out differently if it were wrong. Fix it only when you know the real cause.
    - **Changes Khalid asks for** do not count. Make them yourself.
 3. Check for private terms and push, so that CI runs every test again.
 4. Read the whole diff of the fix, in every repo it changed. Decide whether it is **big**: it changes core logic that much else depends on (a scoring engine, a game loop, input handling, the logo physics, or shared styles and scripts), it changes the design, or you are not sure.

@@ -77,17 +77,18 @@ The reviews are fast and the full test is slow, so the reviews come first.
 ## Fix
 1. Get Khalid's answers first, if any finding needs one.
 2. Count the round.
-   - **First round:** fix all findings yourself, in one go, the way `implementer.md` describes. Where a test can show the bug, first add one that fails.
-   - **Second round:** start a new `implementer` with the task number, branch, **all** findings to fix word for word, Khalid's answers, and what you tried. You had your chance, and a fresh look helps. Then compare its report with the findings.
+   - **Fix the findings yourself,** all in one go, the way `implementer.md` describes. Where a test can show the bug, first add one that fails.
+   - **If the same problem comes back** after you fixed it, start a new `implementer` instead, with the task number, branch, **all** findings to fix word for word, Khalid's answers, and what you tried. You had your chance, and a fresh look helps. Then compare its report with the findings.
    - **Changes Khalid asks for** do not count. Make them yourself.
 3. Check for private terms and push, so that CI runs every test again.
 4. Read the whole diff of the fix, in every repo it changed. Decide whether it is **big**: it changes core logic that much else depends on (a scoring engine, a game loop, input handling, the logo physics, or shared styles and scripts), it changes the design, or you are not sure.
-5. **If it is big, review it again before any test.** Start the reviewers whose area it affects, at the same time if both are needed, with "Targeted recheck", the commit they reviewed, the new commit and the findings. If it is not big, skip this.
-6. **Then test:**
-   - After the reviews, the full test in step 6 also confirms the fixes. A light task gets the recheck described there, once: if step 5 already did it, go on.
+5. **If only tests changed,** show on the PR that each changed test fails with the bug and passes without it. Then start a `code-reviewer` with "Targeted recheck" for those tests, wait for CI, and skip points 6 and 7 here. This does not replace a full test that has not run yet.
+6. **If the fix is big, review it again before any test.** Start the reviewers whose area it affects, at the same time if both are needed, with "Targeted recheck", the commit they reviewed, the new commit and the findings. If it is not big, skip this.
+7. **Then test:**
+   - After the reviews, the full test under "6. Test" also confirms the fixes. A light task gets the recheck described there, once: if point 5 or 6 here already did it, go on.
    - After the full test, start a `tester` with "Targeted recheck", the commit it tested, the new commit and the findings. If the fix changed core logic, run the full test again instead.
-7. Merging `main` into the branch needs only CI, unless both sides changed the same files.
-8. Settle the new findings. If something still needs fixing, go back to 1, up to the limit.
+8. Merging `main` into the branch needs only CI, unless both sides changed the same files.
+9. Settle the new findings. If something still needs fixing, go back to 1, up to the limit.
 
 ## 7. Hand over to Khalid
 1. Confirm that CI passed on the PR's current head commit, that the reviews, the full test if there was one, and any rechecks together cover every change up to that commit, and that in `.scratch/findings.md` every fix is done, every question is answered, and every blocking finding is fixed or was withdrawn by a reviewer or Khalid. Update the PR's evidence, naming the commit of each check, and run `gh pr ready`.

@@ -178,4 +178,5 @@ test("reduced motion turns off smooth scrolling and the entrance", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(html).toHaveCSS("scroll-behavior", "auto");
   await expect(rising).toHaveCSS("animation-name", "none");
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });

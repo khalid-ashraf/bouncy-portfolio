@@ -33,6 +33,7 @@ type Logo = {
   size: number;
   home: { x: number; y: number; angle: number };
   touching: boolean;
+  rising: boolean;
   slide: -1 | 0 | 1;
   slid: number;
   slidFrom: number;
@@ -218,11 +219,11 @@ export function startLogoPhysics() {
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
     let free = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
-    const previous = new Map(logos.map((logo) => [logo.el, logo.body]));
+    const previous = new Map(logos.map((logo) => [logo.el, logo]));
     logos = logoElements.map((el, index) => {
       const { left, top, size, angle } = homes[index]!;
       const home = { x: left + size / 2, y: top + size / 2, angle };
-      const old = previous.get(el);
+      const { body: old, rising = false } = previous.get(el) ?? {};
       const body = Bodies.rectangle(
         Math.min(old?.position.x ?? home.x, width - size / 2),
         old?.position.y ?? home.y,
@@ -244,9 +245,10 @@ export function startLogoPhysics() {
         Body.setPosition(body, { x: body.position.x, y: body.position.y + free - max.y });
         free = body.bounds.min.y;
       }
+      if (old && rising) Body.setVelocity(body, old.velocity);
       Composite.add(engine.world, body);
       if (grip && old && grip.bodyB === old) grip.bodyB = body;
-      return { el, body, size, home, touching: false, slide: 0, slid: 0, slidFrom: 0 };
+      return { el, body, size, home, touching: false, rising, slide: 0, slid: 0, slidFrom: 0 };
     });
     if (grip) Composite.add(engine.world, grip);
     builtFor = layout();
@@ -277,7 +279,9 @@ export function startLogoPhysics() {
     }
   });
 
-  function hover({ body, home }: Logo) {
+  function hover(logo: Logo) {
+    const { body, home } = logo;
+    logo.rising = false;
     body.collisionFilter.mask = 0;
     body.force.y -= body.mass * engine.gravity.y * engine.gravity.scale;
     const turn = home.angle - body.angle;
@@ -329,6 +333,11 @@ export function startLogoPhysics() {
 
   function fall(logo: Logo) {
     const { body, size } = logo;
+    logo.rising &&= body.velocity.y < 0;
+    if (logo.rising) {
+      body.collisionFilter.mask = GHOST;
+      return;
+    }
     const { x, y } = body.position;
     const leftBehind = y < scrollY - size && y < heroBottom;
     const inside = meet(logo, leftBehind);
@@ -470,9 +479,24 @@ export function startLogoPhysics() {
     frame = requestAnimationFrame(tick);
   }
 
-  function grab(event: PointerEvent, { el, body }: Logo) {
+  function toss() {
+    for (const logo of logos) {
+      const { body, touching, rising } = logo;
+      const canJump = touching || !frame || isAtTop();
+      if (grip?.bodyB === body || rising || !canJump) continue;
+      logo.rising = true;
+      logo.slide = logo.slid = 0;
+      Body.setVelocity(body, { x: (Math.random() - 0.5) * 16, y: -24 });
+      Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.35);
+    }
+    wake();
+  }
+
+  function grab(event: PointerEvent, logo: Logo) {
+    const { el, body } = logo;
     if (event.pointerType === "touch" || event.button !== 0 || grip) return;
     event.preventDefault();
+    logo.rising = false;
     el.setPointerCapture(event.pointerId);
     pointer = { x: event.clientX, y: event.clientY };
     const point = { x: event.pageX, y: event.pageY };
@@ -520,4 +544,5 @@ export function startLogoPhysics() {
   }).observe(document.body);
   render();
   wake();
+  return { toss };
 }

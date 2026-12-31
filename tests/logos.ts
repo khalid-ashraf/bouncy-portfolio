@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { countFrames } from "./helpers.ts";
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
 
@@ -7,6 +8,7 @@ export const falling = ".logo-layer [data-logo]";
 export async function openStopped(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await page.clock.install();
+  await countFrames(page);
   await page.goto("/");
   await expect(page.locator(falling)).toHaveCount(6);
   await page.clock.pauseAt(Date.now() + 60_000);

@@ -17,9 +17,18 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 1. Record `git rev-parse HEAD`. Name it in your report.
 2. Do not run `pnpm verify`: CI runs it on GitHub. Check with `gh pr checks` that it passed on exactly this commit. If it is still running, start with your own checks and look again before you report. If it failed, or did not run on this commit, the result is `FAIL`. If the task changes a game's own repo, run that repo's tests too, because CI cannot. Then build this commit, so that you test the right version.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
-4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone.
+4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone. Skip a fix that a reviewer already confirmed, unless the code it depends on has changed since. Say which ones you skipped, and at which commit they were confirmed. Do not run your checks on the old code as well, except to find out why one surprises you.
 5. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 6. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
+
+## Know when to stop
+1. First the "Done when" items, then the fixes from your brief. Finish these, however long they take.
+2. Then at most **15 minutes** of extra checks. Pick the ones most likely to matter to a real visitor or user, not every size and combination.
+3. Then report, even if ideas are left. List them under "Not checked".
+
+If the task says how often a flaw may happen, stop looking into one that is rarer, and give your count.
+
+After each part, add one line to `.scratch/progress.md`: the time, what is done, what comes next and what you found. Others read it to see how far you are.
 
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then do this instead of the list above:

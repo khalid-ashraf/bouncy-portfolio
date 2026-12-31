@@ -22,8 +22,8 @@ If no task number was given, ask for it and stop. Never start another task or an
 - **If you were interrupted,** for example by a usage limit or a restart, check that nothing is still running. Then go on from `.scratch/resume.md`, `git log` and `git status`. Do not redo what is already done and checked.
 - **Short briefs.** Give the task number, branch, commit and PR, and point to the files. Do not repeat what the files say, and do not tell a checker what result you expect.
 - **Know what each result covers.** A pass covers the commit it checked. After a fix it still counts for everything the fix cannot affect, and the full test or a recheck covers the rest. CI must always pass on the head commit.
-- **Settle every reported problem as soon as you read it**, including side remarks from a `PASS` and what you noticed yourself. Put each one in `.scratch/findings.md` as one of: **fix**, **ask Khalid**, or **leave**, with the reason. **Leave** is only for notes, never for a blocking finding. Never start another agent while a reported problem is missing from that list.
-- **Ask Khalid early.** If only he can settle something, such as a visible change the task does not allow for, ask before the next agent that depends on the answer. Put all open questions in one message, each with your recommendation. A question is not a failed round. Record his answer in the task and on the PR, so that no checker raises it again.
+- **Settle every reported problem as soon as you read it**, including side remarks from a `PASS` and what you noticed yourself. A flaw that is rarer or smaller than the task allows is a note, not a finding: list it, and do not chase it. Put each one in `.scratch/findings.md` as one of: **fix**, **ask Khalid**, or **leave**, with the reason. **Leave** is only for notes, never for a blocking finding. Never start another agent while a reported problem is missing from that list.
+- **Ask Khalid early.** If only he can settle something, such as a visible change the task does not allow for, ask before the next agent that depends on the answer. A question that a reviewer or tester raises for him goes to him first: do not turn it into a fix or answer it yourself, unless the task or the plan already answers it, and then quote that line. Put all open questions in one message, each with your recommendation. A question is not a failed round. Record his answer in the task and on the PR, so that no checker raises it again.
 - **Everything on GitHub is public.** Before each push, and before posting each PR body or comment, run:
   `node .claude/skills/ship-task/check-private.mjs [text files to post]`
   A Git hook repeats this check before every push. Never go around it with `--no-verify`.
@@ -45,6 +45,7 @@ Before you build anything, read the task and its plan sections. Look for:
 - behaviour that is left open, such as what a click on another control does in the middle of a run
 - words like "exactly as now" that a needed change would break
 - open questions about this task from earlier PRs
+- anything random or measured, for which the task does not say what is good enough: how often a flaw may happen, and how big it may be. Suggest a number
 
 Settle what the plan, the rules or a sensible default already answers. Ask Khalid about the rest in one message. Write everything you settled into the task, under "Settled before the build", so that every checker goes by the same answers as you. If nothing is open for him, go on without asking.
 
@@ -70,7 +71,7 @@ The reviews are fast and the full test is slow, so the reviews come first.
 ## 6. Test
 **A light task skips this step**, if all of these are true: the code reviewer checked every "Done when" item, nobody found a behaviour bug, and nobody asked for a full test. After a fix, the reviewers who found something confirm it with a targeted recheck instead. Otherwise, treat the task as full from here on. A task without a "Checks" line is full.
 
-1. Start a `tester` for a **full test**, with the task number, PR number, commit, and the findings that were fixed after the reviews. Nothing else runs on this computer meanwhile, including the reviewers. The tester relies on CI for the whole test suite, so push first.
+1. Start a `tester` for a **full test**, with the task number, PR number, commit, and the findings that were fixed after the reviews. For each fix that a reviewer has already confirmed, give the commit it was confirmed at. Nothing else runs on this computer meanwhile, including the reviewers. The tester relies on CI for the whole test suite, so push first.
 2. Put its evidence in the PR, and settle everything it found.
 3. If something needs fixing, go to "Fix". Then recheck it as described there. Do not start again from step 5.
 
@@ -78,7 +79,7 @@ The reviews are fast and the full test is slow, so the reviews come first.
 1. Get Khalid's answers first, if any finding needs one.
 2. Count the round.
    - **Fix all findings yourself,** in one go, the way `build.md` describes. Where a test can show the bug, first add one that fails.
-   - **If the same problem comes back** after you fixed it, do not try the next fix yet. Write down in one sentence what your last fix assumed. Then test exactly that, with a check that would come out differently if it were wrong. Fix it only when you know the real cause.
+   - **Do not try the next fix yet** if the same problem comes back, if your fix caused a new one, or if a second bug turns up in the same code. They probably share a cause. Write down in one sentence what your last fix assumed, and test exactly that, with a check that would come out differently if it were wrong. Fix it only when you know the real cause. Then list everything the changed lines can affect, such as other sizes, a page that stands still and an action cut off halfway, and try all of it before you commit.
    - **Changes Khalid asks for** do not count. Make them yourself.
 3. Check for private terms and push, so that CI runs every test again.
 4. Read the whole diff of the fix, in every repo it changed. Decide whether it is **big**: it changes core logic that much else depends on (a scoring engine, a game loop, input handling, the logo physics, or shared styles and scripts), it changes the design, or you are not sure.
@@ -87,8 +88,9 @@ The reviews are fast and the full test is slow, so the reviews come first.
 7. **Then test:**
    - After the reviews, the full test under "6. Test" also confirms the fixes. A light task gets the recheck described there, once: if point 5 or 6 here already did it, go on.
    - After the full test, start a `tester` with "Targeted recheck", the commit it tested, the new commit and the findings. If the fix changed core logic, run the full test again instead.
-8. Merging `main` into the branch needs only CI, unless both sides changed the same files.
-9. Settle the new findings. If something still needs fixing, go back to 1, up to the limit.
+8. **Comments:** remove every one the code review lists, and reshape each `MUST KILL`, together with the other findings and before the full test. You may not keep one on your own: dispute it like any other finding. If only comments changed, that is no fix round and needs no recheck. Show that the built files are the same as before, and wait for CI.
+9. Merging `main` into the branch needs only CI, unless both sides changed the same files.
+10. Settle the new findings. If something still needs fixing, go back to 1, up to the limit.
 
 ## 7. Hand over to Khalid
 1. Confirm that CI passed on the PR's current head commit, that the reviews, the full test if there was one, and any rechecks together cover every change up to that commit, and that in `.scratch/findings.md` every fix is done, every question is answered, and every blocking finding is fixed or was withdrawn by a reviewer or Khalid. Update the PR's evidence, naming the commit of each check, and run `gh pr ready`.

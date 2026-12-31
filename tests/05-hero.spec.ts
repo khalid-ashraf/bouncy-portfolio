@@ -97,7 +97,7 @@ test("the logos keep their places on a zoomed page between two whole widths", as
     for (const width of [560.8, 900.8]) {
       await page.setContent(`<iframe src="${baseURL}" style="width: ${width}px; height: 800px; border: 0"></iframe>`);
       const frame = page.frameLocator("iframe");
-      const logos = frame.locator("[data-logo]");
+      const logos = frame.locator("[data-hero] [data-logo]");
       await expect(logos).toHaveCount(6);
       const real = await frame.locator("html").evaluate((el) => el.getBoundingClientRect().width);
       expect(real).toBeCloseTo(width, 2);

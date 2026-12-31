@@ -1,10 +1,19 @@
 // Ways to test the falling logos. Their fall is random, so these check limits, not exact places.
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
 
 /** The six copies that fall. The originals stay in the hero. */
 export const falling = ".logo-layer [data-logo]";
+
+/** Opens the page with a stopped clock, on which the logos float at the top. */
+export async function openStopped(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator(falling)).toHaveCount(6);
+  await page.clock.pauseAt(Date.now() + 60_000);
+}
 
 /** Scrolls there at once, and waits until the page has heard of it. Also with a stopped clock. */
 export const scrollPage = (page: Page, top: number) =>
@@ -48,7 +57,8 @@ export async function atRest(page: Page) {
 
 /**
  * The resting check of "Testing the logos" in one list of problems. A logo rests on what its lower
- * half touches, and on another logo only if that one rests too.
+ * half touches, and on another logo only if that one rests too. It must not cover the story heading,
+ * because it would stay there.
  */
 export const restingProblems = (page: Page) =>
   page.evaluate((falling) => {
@@ -170,6 +180,9 @@ export const restingProblems = (page: Page) =>
         return [
           ...(logo.y < baseline ? [] : [`${at} is below the story heading`]),
           ...(logo.x >= -logo.width / 2 && logo.x <= width + logo.width / 2 ? [] : [`${at} is off the page`]),
+          ...heading
+            .filter((letter) => distance(letter.x, letter.y, logo) < 0)
+            .map((letter) => `${at} covers ${letter.name} of the story heading`),
           ...(resting.has(logo) ? [] : [`${at} rests on nothing. Gaps: ${gaps(logo)}`]),
         ];
       }),

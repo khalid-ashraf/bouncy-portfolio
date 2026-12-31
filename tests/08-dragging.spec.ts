@@ -16,7 +16,7 @@ const furthest = (before: { x: number; y: number }[], after: { x: number; y: num
 
 const fall = (page: Page) => scrollToStory(page, () => page.clock.runFor(48));
 
-test("a longer page moves no logo, and all rest again after the width changes in the middle of a fall", async ({ page }) => {
+test("a longer page moves no logo, and all rest again after the width changes", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 900 });
   await fall(page);
   await page.clock.runFor(16_000);
@@ -26,10 +26,11 @@ test("a longer page moves no logo, and all rest again after the width changes in
   await page.clock.runFor(4000);
   expect(furthest(before, await places(page))).toBeLessThan(2);
 
-  for (const width of [1100, 390, 1440]) {
-    await scrollPage(page, 0);
-    await page.clock.runFor(3000);
-    await fall(page);
+  await scrollPage(page, 0);
+  await page.clock.runFor(3000);
+  await fall(page);
+  // First in the middle of that fall, then at rest: the heading moves up and down by hundreds of pixels.
+  for (const width of [1100, 768, 1100, 390, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
     await page.clock.runFor(200);
@@ -51,7 +52,7 @@ test("a logo that is pulled hard, out of the window and through the others, stay
   expect(furthest([{ x: 800, y: 60 }], (await places(page)).slice(0, 1)), "it follows the mouse").toBeLessThan(20);
   await page.mouse.up();
 
-  for (const [x, y] of [[-3000, 500], [4000, 500], [700, 4000], [0, 0]]) {
+  const pullTo = async (...points: [number, number][]) => {
     await scrollPage(page, 0);
     await page.clock.runFor(3000);
     await fall(page);
@@ -59,12 +60,22 @@ test("a logo that is pulled hard, out of the window and through the others, stay
     const [react] = await places(page);
     await page.mouse.move(react.x, react.y);
     await page.mouse.down();
-    await page.mouse.move(x, y);
-    await page.clock.runFor(500);
+    for (const [x, y] of points) {
+      await page.mouse.move(x, y);
+      await page.clock.runFor(600);
+    }
     await page.mouse.up();
     await page.clock.runFor(16_000);
-    expect(await restingProblems(page), `pulled to ${x}, ${y}`).toEqual([]);
-  }
+    expect(await restingProblems(page), `pulled to ${points.join(" and ")}`).toEqual([]);
+  };
+  for (const point of [[-3000, 500], [4000, 500], [700, 4000], [0, 0]] as const) await pullTo([...point]);
+
+  // Down into the gap between two tiles, which is narrower than the logo. It used to stick there in about 1 of 8 tries.
+  await fall(page);
+  const left = (await page.locator("[data-swings=small]").nth(2).boundingBox())!;
+  const right = (await page.locator("[data-swings=small]").nth(3).boundingBox())!;
+  const gap = (left.x + left.width + right.x) / 2;
+  for (let tries = 0; tries < 16; tries++) await pullTo([gap, left.y - 150], [gap, right.y + 240]);
 });
 
 test("a logo that the bottom of the screen stops in front of a headline does not slide along all of it", async ({ page }) => {
@@ -84,16 +95,21 @@ test("a logo that the bottom of the screen stops in front of a headline does not
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("a swipe that starts on a logo scrolls the page", async ({ page }) => {
+  test("a swipe that starts on a logo scrolls the page and does not grab the logo", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(falling)).toHaveCount(6);
     const [{ x, y }] = await places(page);
+    // Grabbing a logo stops the browser's own answer to the press.
+    await page.evaluate(() =>
+      addEventListener("pointerdown", (event) => (document.body.dataset.grabbed = String(event.defaultPrevented))),
+    );
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number }[]) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
     await touch("touchStart", [{ x, y }]);
     for (let step = 1; step <= 12; step++) await touch("touchMove", [{ x, y: y - step * 10 }]);
     await touch("touchEnd", []);
+    await expect(page.locator("body")).toHaveAttribute("data-grabbed", "false");
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(80);
   });
 });

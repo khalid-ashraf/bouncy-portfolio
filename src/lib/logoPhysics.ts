@@ -10,7 +10,7 @@ const EDGE_INSET = 10;
 const SLIDE_STEPS = 180;
 /** How far the pointer can pull ahead of a logo. Further, it would pull the logo through things. */
 const PULL = 120;
-/** A logo pressed this far into something falls through it. */
+/** A logo pressed this far into something falls through it, unless it is the landing: nothing is below that. */
 const WEDGED = 4;
 
 /** What the physics looks for on the page. */
@@ -245,7 +245,9 @@ export function startLogoPhysics() {
     });
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
-    // On a rebuild the logos keep their place, so a resize does not restart the fall.
+    // On a rebuild the logos keep their place, so a resize does not restart the fall. Only those that
+    // would now be inside the landing or below it start above it, because they could not fall out of it.
+    const landingTop = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
     const previous = new Map(logos.map((logo) => [logo.el, logo.body]));
     logos = logoElements.map((el, index) => {
       const { left, top, size, angle } = homes[index]!;
@@ -253,7 +255,7 @@ export function startLogoPhysics() {
       const old = previous.get(el);
       const body = Bodies.rectangle(
         Math.min(old?.position.x ?? home.x, width - size / 2),
-        old?.position.y ?? home.y,
+        Math.min(old?.position.y ?? home.y, landingTop - size / 2),
         size,
         size,
         {
@@ -326,11 +328,10 @@ export function startLogoPhysics() {
     const inThings = Query.collides(body, things);
     const inLedges = Query.collides(body, ledges);
     // It stays solid from then on, unless it was thrown or pulled so hard that it is stuck in something.
-    const meets = (kind: number, inside: Matter.Collision[]) => {
-      const stuck = body.speed < 0.6 && inside.some(({ depth }) => depth > WEDGED);
-      return !leftBehind && (mask & kind ? !stuck : inside.length === 0) ? kind : 0;
-    };
-    body.collisionFilter.mask = GHOST | meets(THING, inThings) | meets(LANDING, inLedges);
+    const stuck = grip?.bodyB !== body && body.speed < 0.6 && inThings.some(({ depth }) => depth > WEDGED);
+    const meets = (kind: number, inside: Matter.Collision[]) =>
+      !leftBehind && (mask & kind || inside.length === 0) ? kind : 0;
+    body.collisionFilter.mask = GHOST | (stuck ? 0 : meets(THING, inThings)) | meets(LANDING, inLedges);
     return [
       ...(body.collisionFilter.mask & THING ? [] : inThings),
       ...(body.collisionFilter.mask & LANDING ? [] : inLedges),
@@ -353,12 +354,14 @@ export function startLogoPhysics() {
       // Unlike the source, it is not pushed any more at the edge of the page, or it would hang there.
       const reach = EDGE_INSET + size * 0.65;
       const atEdge = logo.slide < 0 ? x < reach : x > width - reach;
-      // Nor for long, or it would push the others along a whole headline. It gets a new try further down.
+      // Nor for long, or it would push the others along a whole headline. It gets a new try further down,
+      // so there is no limit in the landing, where it would stay for good.
       if (!logo.slid || y > logo.slidFrom + size) {
         logo.slid = 0;
         logo.slidFrom = y;
       }
-      if (!atEdge && logo.slid < SLIDE_STEPS) Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
+      const inLanding = !(body.collisionFilter.mask! & LANDING);
+      if (!atEdge && (inLanding || logo.slid < SLIDE_STEPS)) Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
     }
     const inset = size * 0.3;
     const drift = Math.max(shelf.left + inset - x, 0) + Math.min(shelf.right - inset - x, 0);

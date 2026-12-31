@@ -408,9 +408,10 @@ export function startLogoPhysics() {
     const swinging = hung.some(({ lean, speed }) => lean || speed);
     awake += elapsed;
     calm = grip || swinging || hasMoved() ? 0 : calm + elapsed;
-    // Unlike the source, the limit waits for a logo that has just slipped off something.
+    // Unlike the source, the limit waits for a logo that has just slipped off something,
+    // but not forever: one that left the page would never land.
     const falling = logos.some(({ body, touching }) => !touching || body.speed > 1);
-    const done = calm > 500 || (!grip && !falling && awake > 7000);
+    const done = calm > 500 || (!grip && awake > (falling ? 15_000 : 7000));
     frame = done ? 0 : requestAnimationFrame(tick);
   }
 

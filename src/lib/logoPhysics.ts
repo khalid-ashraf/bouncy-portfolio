@@ -6,6 +6,13 @@ const { Bodies, Body, Composite, Constraint, Engine, Events, Query } = Matter;
 /** How far from the edge of the page the logos are stopped. */
 const EDGE_INSET = 10;
 
+/** How long a logo slides to get out of something, in steps. */
+const SLIDE_STEPS = 180;
+/** How far the pointer can pull ahead of a logo. Further, it would pull the logo through things. */
+const PULL = 120;
+/** A logo pressed this far into something falls through it. */
+const WEDGED = 4;
+
 /** What the physics looks for on the page. */
 const PARTS = {
   hero: "[data-hero]",
@@ -36,6 +43,9 @@ type Logo = {
   touching: boolean;
   /** Which way it slides out of something it fell into. */
   slide: -1 | 0 | 1;
+  /** For how many steps it has been sliding, and where on the page it began. */
+  slid: number;
+  slidFrom: number;
 };
 
 /** Something on a nail. It is still until a logo hits it, and it cannot swing past `limit`. */
@@ -129,6 +139,8 @@ export function startLogoPhysics() {
   let awake = 0;
   let snapshot: Array<{ x: number; y: number; angle: number }> = [];
   let grip: Matter.Constraint | null = null;
+  /** The mouse that holds a logo, in the window: the page can scroll under it. */
+  let pointer = { x: 0, y: 0 };
   let builtFor = "";
   const isAtTop = () => scrollY < 24;
   let wasFloating = isAtTop();
@@ -149,7 +161,10 @@ export function startLogoPhysics() {
     }
   }
 
-  const pageSize = () => `${document.body.offsetWidth}x${document.body.offsetHeight}`;
+  // Not the height of the page: what changes below the landing must not make the logos fall again.
+  // Not the landing itself either: it can be pinned, so it moves while the reader scrolls.
+  const section = landing.closest("section")!;
+  const layout = () => `${document.body.offsetWidth} ${Math.round(section.getBoundingClientRect().top + scrollY)}`;
 
   function build() {
     Composite.clear(engine.world, false);
@@ -254,14 +269,11 @@ export function startLogoPhysics() {
       );
       Composite.add(engine.world, body);
       // The pointer keeps hold of a logo that is being dragged during a resize.
-      if (grip && old && grip.bodyB === old) {
-        grip.bodyB = body;
-        body.collisionFilter.mask = SOLID;
-      }
-      return { el, body, size, home, touching: false, slide: 0 };
+      if (grip && old && grip.bodyB === old) grip.bodyB = body;
+      return { el, body, size, home, touching: false, slide: 0, slid: 0, slidFrom: 0 };
     });
     if (grip) Composite.add(engine.world, grip);
-    builtFor = pageSize();
+    builtFor = layout();
   }
 
   const findPair = <T extends { body: Matter.Body }>(list: T[], pair: Matter.Pair) =>
@@ -308,32 +320,45 @@ export function startLogoPhysics() {
     }
   }
 
+  /** Makes a logo solid for each kind of thing it is clear of. Returns what it is still inside. */
+  function meet({ body }: Logo, leftBehind = false) {
+    const mask = body.collisionFilter.mask ?? 0;
+    const inThings = Query.collides(body, things);
+    const inLedges = Query.collides(body, ledges);
+    // It stays solid from then on, unless it was thrown or pulled so hard that it is stuck in something.
+    const meets = (kind: number, inside: Matter.Collision[]) => {
+      const stuck = body.speed < 0.6 && inside.some(({ depth }) => depth > WEDGED);
+      return !leftBehind && (mask & kind ? !stuck : inside.length === 0) ? kind : 0;
+    };
+    body.collisionFilter.mask = GHOST | meets(THING, inThings) | meets(LANDING, inLedges);
+    return [
+      ...(body.collisionFilter.mask & THING ? [] : inThings),
+      ...(body.collisionFilter.mask & LANDING ? [] : inLedges),
+    ];
+  }
+
   function fall(logo: Logo) {
     const { body, size } = logo;
     const { x, y } = body.position;
     // One that stayed on something in the hero drops through it once the reader has moved on.
     const leftBehind = y < scrollY - size && y < heroBottom;
-    const mask = body.collisionFilter.mask ?? 0;
-    const inThings = Query.collides(body, things);
-    const inLedges = Query.collides(body, ledges);
-    // Each kind turns solid once the logo is clear of it, and stays solid from then on.
-    const meets = (kind: number, inside: Matter.Collision[]) =>
-      !leftBehind && (mask & kind || inside.length === 0) ? kind : 0;
-    body.collisionFilter.mask = GHOST | meets(THING, inThings) | meets(LANDING, inLedges);
-    const inside = [
-      ...(body.collisionFilter.mask & THING ? [] : inThings),
-      ...(body.collisionFilter.mask & LANDING ? [] : inLedges),
-    ];
+    const inside = meet(logo, leftBehind);
 
     // Came to rest inside something: slide out sideways instead of covering it.
-    if (body.collisionFilter.mask === SOLID || leftBehind) logo.slide = 0;
+    if (logo.slide) logo.slid++;
+    if (body.collisionFilter.mask === SOLID || leftBehind) logo.slide = logo.slid = 0;
     else if (inside.length > 0 && body.speed < 1.5) {
       const other = inside[0]!.bodyA === body ? inside[0]!.bodyB : inside[0]!.bodyA;
       logo.slide ||= x < other.position.x ? -1 : 1;
       // Unlike the source, it is not pushed any more at the edge of the page, or it would hang there.
       const reach = EDGE_INSET + size * 0.65;
       const atEdge = logo.slide < 0 ? x < reach : x > width - reach;
-      if (!atEdge) Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
+      // Nor for long, or it would push the others along a whole headline. It gets a new try further down.
+      if (!logo.slid || y > logo.slidFrom + size) {
+        logo.slid = 0;
+        logo.slidFrom = y;
+      }
+      if (!atEdge && logo.slid < SLIDE_STEPS) Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
     }
     const inset = size * 0.3;
     const drift = Math.max(shelf.left + inset - x, 0) + Math.min(shelf.right - inset - x, 0);
@@ -369,8 +394,10 @@ export function startLogoPhysics() {
 
   function step(floating: boolean) {
     for (const logo of logos) {
-      if (grip?.bodyB === logo.body) continue;
-      if (floating) hover(logo);
+      const held = grip?.bodyB === logo.body;
+      if (held || floating) logo.slide = logo.slid = 0;
+      if (held) meet(logo);
+      else if (floating) hover(logo);
       else fall(logo);
     }
     for (const logo of logos) {
@@ -382,7 +409,31 @@ export function startLogoPhysics() {
       Body.setAngularVelocity(body, body.angularVelocity * 0.8);
     }
     for (const item of hung) swing(item);
+    if (grip) pull(grip);
     Engine.update(engine, STEP);
+    for (const { body } of logos) keepOnPage(body, floating);
+  }
+
+  /** Moves the grip to the pointer, but not so far ahead that the logo is pulled through things. */
+  function pull({ pointA, pointB, bodyB }: Matter.Constraint) {
+    const held = { x: bodyB!.position.x + pointB.x, y: bodyB!.position.y + pointB.y };
+    const [x, y] = [pointer.x + scrollX - held.x, pointer.y + scrollY - held.y];
+    const share = Math.min(1, PULL / Math.hypot(x, y));
+    pointA.x = held.x + x * share;
+    pointA.y = held.y + y * share;
+  }
+
+  /** A logo that is pushed or thrown hard enough goes through the walls and the floor, or far above the page. */
+  function keepOnPage(body: Matter.Body, floating: boolean) {
+    const x = Math.max(EDGE_INSET, Math.min(width - EDGE_INSET, body.position.x));
+    // At the top, the logos come back to the hero from below the floor.
+    const y = Math.max(0, floating ? body.position.y : Math.min(body.position.y, floorTop));
+    if (x === body.position.x && y === body.position.y) return;
+    Body.setPosition(body, { x, y });
+    Body.setVelocity(body, {
+      x: x === body.position.x ? body.velocity.x : 0,
+      y: y === body.position.y ? body.velocity.y : 0,
+    });
   }
 
   function render() {
@@ -447,11 +498,11 @@ export function startLogoPhysics() {
 
   function grab(event: PointerEvent, { el, body }: Logo) {
     // Touch stays free for scrolling.
-    if (event.pointerType === "touch" || event.button !== 0) return;
+    if (event.pointerType === "touch" || event.button !== 0 || grip) return;
     event.preventDefault();
     el.setPointerCapture(event.pointerId);
+    pointer = { x: event.clientX, y: event.clientY };
     const point = { x: event.pageX, y: event.pageY };
-    body.collisionFilter.mask = SOLID;
     grip = Constraint.create({
       pointA: point,
       bodyB: body,
@@ -462,7 +513,7 @@ export function startLogoPhysics() {
     });
     Composite.add(engine.world, grip);
     const move = (next: PointerEvent) => {
-      if (grip) grip.pointA = { x: next.pageX, y: next.pageY };
+      pointer = { x: next.clientX, y: next.clientY };
       wake();
     };
     const drop = () => {
@@ -484,11 +535,13 @@ export function startLogoPhysics() {
 
   build();
   addEventListener("scroll", wake, { passive: true });
+  // In a taller window, the bottom of the screen carries the logos further down.
+  addEventListener("resize", wake);
   let resize = 0;
   new ResizeObserver(() => {
     clearTimeout(resize);
     resize = window.setTimeout(() => {
-      if (builtFor === pageSize()) return;
+      if (builtFor === layout()) return;
       build();
       wake();
     }, 150);

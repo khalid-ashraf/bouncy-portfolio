@@ -1,10 +1,19 @@
 // Ways to test the falling logos. Their fall is random, so these check limits, not exact places.
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
 
 /** The six copies that fall. The originals stay in the hero. */
 export const falling = ".logo-layer [data-logo]";
+
+/** Opens the page with a stopped clock, on which the logos float at the top. */
+export async function openStopped(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator(falling)).toHaveCount(6);
+  await page.clock.pauseAt(Date.now() + 60_000);
+}
 
 /** Scrolls there at once, and waits until the page has heard of it. Also with a stopped clock. */
 export const scrollPage = (page: Page, top: number) =>

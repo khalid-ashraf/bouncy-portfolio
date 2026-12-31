@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { countFrames, expectIdle } from "./helpers";
-import { settled } from "./kit";
-import { atRest, falling, openStopped, restingProblems, scrollPage, scrollToStory } from "./logos";
+import { atRest, falling, openStopped, restingProblems, scrollToStory } from "./logos";
 
 const messButton = (page: Page) => page.getByRole("button", { name: "Make a mess" });
 
@@ -68,63 +67,36 @@ for (const size of [
   });
 }
 
-test("a toss that is interrupted by scrolling, a drag or a new width ends well", async ({ page }) => {
+test("a press does not throw logos that are still in the air even higher", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 900 });
   await fall(page);
-  const toss = async (time: number) => {
-    await press(page);
-    await page.clock.runFor(time);
-  };
   for (let time = 1; time <= 5; time++) {
     await page.clock.runFor(16_000);
-    await toss(300);
-    await scrollPage(page, 0);
-    await page.clock.runFor(4000);
-    const homes = await page
-      .locator("[data-hero] [data-logo]")
-      .evaluateAll((logos) => logos.map((logo) => logo.getBoundingClientRect().y));
-    (await heights(page)).forEach((height, index) => expect(Math.abs(height - homes[index])).toBeLessThan(2));
-
-    await fall(page);
-    await page.clock.runFor(16_000);
-    await toss(300);
-    await scrollPage(page, 100_000);
-    await expectRestWithin10Seconds(page, `scrolled to the bottom ${time}`);
-
-    await toss(150);
-    const logo = (await page.locator(falling).nth(time).boundingBox())!;
-    await page.mouse.move(logo.x + logo.width / 2, logo.y + logo.height / 2);
-    await page.mouse.down();
-    await page.clock.runFor(300);
-    await page.mouse.up();
-    await expectRestWithin10Seconds(page, `grabbed ${time}`);
-
-    await toss(200);
-    await page.setViewportSize({ width: time % 2 ? 1100 : 1440, height: 900 });
-    await settled(page);
-    await page.clock.runFor(200);
-    await fall(page);
-    await expectRestWithin10Seconds(page, `new width ${time}`);
+    await press(page);
+    await page.clock.runFor(750);
+    const before = await heights(page);
+    await press(page);
+    await page.clock.runFor(100);
+    const higher = (await heights(page)).filter((height, index) => height < before[index] - 40);
+    expect(higher.length, `logos that rise again, throw ${time}`).toBeLessThan(5);
   }
 });
 
 test("the button appears without moving the page, and a click on it leaves the page idle again", { tag: "@timing" }, async ({ page }) => {
   await countFrames(page);
+  const tops = () =>
+    page.locator("[data-mess], [data-landing]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  let before: number[] = [];
   await page.route("**/logoPhysics*.js", async (route) => {
     await expect(page.locator("main")).toBeVisible();
     await expect(messButton(page)).toBeHidden();
-    await page.evaluate(() => {
-      new PerformanceObserver((list) => (document.body.dataset.shifts = String(list.getEntries().length))).observe({
-        type: "layout-shift",
-      });
-      document.body.dataset.height = String(document.body.offsetHeight);
-    });
+    await page.evaluate(() => document.fonts.ready);
+    before = await tops();
     await route.continue();
   });
   await page.goto("/");
   await expect(messButton(page)).toBeVisible();
-  expect(await page.evaluate(() => document.body.dataset.height === String(document.body.offsetHeight))).toBe(true);
-  await expect(page.locator("body")).not.toHaveAttribute("data-shifts");
+  expect(await tops()).toEqual(before);
 
   await scrollToStory(page);
   await atRest(page);

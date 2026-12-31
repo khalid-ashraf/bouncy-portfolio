@@ -5,8 +5,8 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 test("nothing lies over or under the heading, the intro or the buttons", async ({ page }) => {
   await page.goto("/");
-  // Logos let clicks through, so the browser would not report them.
-  await page.addStyleTag({ content: "[data-logo] { pointer-events: auto }" });
+  const makeLogosFindable = () => page.addStyleTag({ content: "[data-logo] { pointer-events: auto }" });
+  await makeLogosFindable();
   for (const width of [...widths, 561, 900, 901]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);

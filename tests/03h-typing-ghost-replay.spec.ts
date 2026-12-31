@@ -1330,8 +1330,7 @@ test.describe("in real time", () => {
     const before = { timers: await timers(), frames: await frames() };
     await page.keyboard.press((await shownText(page))[0]);
     await page.waitForTimeout(3000);
-    // One timer for each letter. A browser may come a little early once in a while.
-    expect((await timers()) - before.timers).toBeLessThanOrEqual(30);
+    expect((await timers()) - before.timers, "about one timer for each letter").toBeLessThanOrEqual(30);
     expect(await frames()).toBe(before.frames);
     const later = await timers();
     await page.waitForTimeout(2000);

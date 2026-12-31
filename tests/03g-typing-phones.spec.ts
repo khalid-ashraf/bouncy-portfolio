@@ -1,5 +1,5 @@
 import { expect, type Frame, type Page, test } from "@playwright/test";
-import { outsideRequests, stillness } from "./helpers";
+import { expectLimeRing, outsideRequests, stillness } from "./helpers";
 import {
   againButton,
   clickOutside,
@@ -141,7 +141,6 @@ test.describe("on-screen keyboards", () => {
     await expect.poll(selection).toEqual([end + 1, end + 1]);
   });
 
-  // Android sends a key press for every change, but does not say which key it was.
   test("a word is replaced where it stands after a key press of Android, down or up", async ({ page }) => {
     for (const press of [{ key: "Unidentified", keyCode: 0 }, { key: "Process", keyCode: 229 }]) {
       for (const type of ["keydown", "keyup"]) {
@@ -222,8 +221,6 @@ test.describe("on-screen keyboards", () => {
       await expect(page.locator(".wrong")).toHaveCount(0);
     });
 
-    // On a phone, moving the cursor or writing to the field ends the composition. The keyboard then
-    // starts again with the whole word, and it stands there twice.
     test("is not disturbed when it is not the last one", async ({ page }) => {
       await insert(page, `${wrong}${wrong} yy`);
       const cdp = await page.context().newCDPSession(page);
@@ -291,7 +288,6 @@ test.describe("on a phone", () => {
     });
     const wholePage = (page: Page) => page.locator("#root").innerHTML();
 
-    /** Puts fingers on the screen, or lifts all but the given ones. The browser wants one session for all of it. */
     async function touchScreen(page: Page) {
       const cdp = await page.context().newCDPSession(page);
       return (type: "touchStart" | "touchEnd", ...points: { x: number; y: number }[]) =>
@@ -369,10 +365,6 @@ test.describe("in a low window", () => {
   const allParts = ["h1", ".best", ".options", ...parts];
   const places = async (page: Page) => Promise.all(parts.map((part) => boxOf(page, part)));
 
-  /**
-   * Waits until the parts are between the top and the bottom of the area that can be seen, with the
-   * letter to type next. A new size of the window reaches the page a moment later than the test.
-   */
   async function expectInSight(page: Page, height: number, { top = 0, all = parts } = {}) {
     const problems = () =>
       page.evaluate(
@@ -518,7 +510,6 @@ test.describe("in a low window", () => {
   });
 
   test.describe("on an iPhone, where the keyboard covers the page", () => {
-    /** Stands in for the part of the page that can be seen, which only the iPhone changes. */
     async function fakeVisibleArea(page: Page) {
       await page.addInitScript(() => {
         const area = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
@@ -571,13 +562,12 @@ test.describe("in a low window", () => {
         const text = await shownText(page);
         let typed = 0;
         for (const area of visible) {
-          // The browser can also push the page up, as far as the bottom of the page.
-          for (const top of [0, (height - area) / 2, height - area]) {
-            await setArea({ height: area, offsetTop: top });
-            await expectInSight(page, area, { top, all: allParts });
+          for (const pushedUp of [0, (height - area) / 2, height - area]) {
+            await setArea({ height: area, offsetTop: pushedUp });
+            await expectInSight(page, area, { top: pushedUp, all: allParts });
             const open = await places(page);
             await page.keyboard.type(text.slice(typed, (typed += 5)));
-            await expectInSight(page, area, { top, all: allParts });
+            await expectInSight(page, area, { top: pushedUp, all: allParts });
             expect(await places(page), "typing moves nothing").toEqual(open);
           }
         }
@@ -984,9 +974,7 @@ test.describe("the controls", () => {
     await openTyping(page);
     const expectRing = async (control: ReturnType<typeof option>) => {
       await expect(control).toBeFocused();
-      await expect(control).toHaveCSS("outline-color", lime);
-      await expect(control).toHaveCSS("outline-style", "solid");
-      await expect(control).toHaveCSS("outline-width", "2px");
+      await expectLimeRing(control);
       await expect(control).toHaveCSS("outline-offset", "2px");
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     };

@@ -61,7 +61,6 @@ export async function withSite(
     throw error;
   });
   const open = async ({ path = "/", width = 1440, height = 900, motion = false, touch = false }: OpenOptions = {}) => {
-    // Each page has its own context, so that stopping the clock in one does not stop the others.
     const page = await browser.newPage({
       baseURL: url,
       viewport: { width, height },

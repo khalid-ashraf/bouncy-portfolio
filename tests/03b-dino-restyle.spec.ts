@@ -101,9 +101,11 @@ test("the hint, the score and GAME OVER use the site's fonts and colours", async
   expect(title.colour).toBe(TEXT);
   expect(arcs.map(({ r }) => r), "only the restart arrow, and no moon behind the words").toEqual([11]);
 
-  // The canvas would quietly use another font if these had not loaded.
   const loaded = await page.evaluate(() => [...document.fonts].map(({ family, status }) => `${family}: ${status}`));
-  expect(loaded.sort()).toEqual(["Bricolage Grotesque Variable: loaded", "Inter Variable: loaded"]);
+  expect(loaded.sort(), "without them, the canvas quietly uses another font").toEqual([
+    "Bricolage Grotesque Variable: loaded",
+    "Inter Variable: loaded",
+  ]);
 
   const middles = letters.filter(({ text }) => /\d/.test(text)).map(({ middle }) => middle);
   const steps = middles.slice(1).map((middle, i) => middle - middles[i]);
@@ -189,7 +191,6 @@ test("the first frame already has the site's font", { tag: "@timing" }, async ({
 
 test("the game starts without a font that never arrives", { tag: "@timing" }, async ({ page }) => {
   await page.route("**/inter-*.woff2", () => {});
-  // The page's load event may wait for the font too.
   await page.goto(url, { waitUntil: "commit" });
   await expect(page.locator("canvas")).toBeVisible({ timeout: 10_000 });
 });
@@ -356,7 +357,6 @@ test("the game has the colours, fonts and focus ring of the site", async ({ page
     await expect(page.getByRole("button", { name: "Test" })).toBeFocused();
     return page.getByRole("button", { name: "Test" }).evaluate((button) => {
       const { color, backgroundColor, fontFamily } = getComputedStyle(document.body);
-      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
       const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(button);
       const outline = { outlineColor, outlineStyle, outlineWidth, outlineOffset };
       const names = ["--bg", "--card", "--fg", "--fg-muted", "--border", "--border-strong", "--accent", "--on-accent"];
@@ -404,7 +404,7 @@ test.describe("build:demos", () => {
   const failures = [
     { what: "light and dark colours", needs: ":root{", expected: 2 },
     { what: "hint colour", needs: "opacity:.7" },
-    { what: "start of the app", needs: "createRoot" },
+    { what: "start of the app, to wait for the fonts", needs: "createRoot" },
     { what: "first theme", needs: "useState" },
     { what: "theme button", needs: "onToggle" },
     { what: "main colour", needs: "[83,83,83]" },
@@ -414,7 +414,7 @@ test.describe("build:demos", () => {
     { what: "sun colour", needs: "rgb(172,172,172)" },
     { what: "dino colour", needs: "this.drawDino(" },
     { what: "score font", needs: "bold 14px" },
-    { what: "place for the score digits", needs: "drawHud(){" },
+    { what: "place for score digits of equal width", needs: "drawHud(){" },
     { what: "score text", needs: "`HI ", expected: 2 },
     { what: "score width", needs: ".width+14" },
     { what: "sky drawing", needs: "this.drawSky(" },

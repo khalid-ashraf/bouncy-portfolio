@@ -60,7 +60,6 @@ async function playTyping(page) {
 
 async function show3dPortfolio(page) {
   await page.goto("/");
-  // The canvas is see-through until the model with all its textures is there.
   const drawnShare = () =>
     page.locator("canvas").first().evaluate((canvas) => {
       const copy = new OffscreenCanvas(100, 100).getContext("2d");
@@ -123,7 +122,6 @@ try {
     servers.push(server);
     urls.set(folder, server.url);
   }
-  // Without this flag, small text in the pictures gets coloured edges.
   browser = await chromium.launch({ channel: "chrome", args: ["--disable-lcd-text"] });
   const images = await Promise.all(pictures.map((picture) => take(browser, urls, picture)));
   mkdirSync(outDir, { recursive: true });

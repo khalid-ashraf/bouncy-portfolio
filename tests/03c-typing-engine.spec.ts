@@ -56,8 +56,7 @@ test.describe("the numbers on screen", () => {
   });
 });
 
-// Dictation and the emoji panel insert text without a key press. Such text once got the time of an older key.
-test("text without a key press, some time after Shift, starts a run of the full 15 seconds", async ({ page }) => {
+test("dictated text or an emoji, which has no key press, some time after Shift, starts a run of the full 15 seconds", async ({ page }) => {
   await openTyping(page);
   await page.keyboard.press("Shift");
   await page.clock.runFor(5_000);

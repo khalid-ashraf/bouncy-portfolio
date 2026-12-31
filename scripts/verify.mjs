@@ -5,7 +5,6 @@ import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const recordFile = join(root, "node_modules/.cache/verify.json");
-// Chrome updates itself, so a pass does not count forever.
 const maxAgeHours = 12;
 const startedAt = Date.now();
 
@@ -27,7 +26,6 @@ function fingerprint() {
     const realRoot = realpathSync.native(root);
     for (const file of [...new Set(listed)].sort().concat("node_modules/.pnpm/lock.yaml")) {
       const path = join(root, file);
-      // A deleted file is still listed until the deletion is committed.
       if (!existsSync(path)) continue;
       // On Windows, Git does not notice a rename that only changes upper or lower case.
       const nameOnDisk = relative(realRoot, realpathSync.native(path));

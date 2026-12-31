@@ -22,6 +22,13 @@ export async function drawnFonts(page: Page, locator: Locator) {
   return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
 }
 
+// Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
+export async function expectLimeRing(control: Locator, message?: string) {
+  await expect(control, message).toHaveCSS("outline-color", "rgb(198, 241, 53)");
+  await expect(control, message).toHaveCSS("outline-style", "solid");
+  await expect(control, message).toHaveCSS("outline-width", "2px");
+}
+
 export const stillness = (page: Page) =>
   page.waitForFunction(() =>
     document.getAnimations().every(

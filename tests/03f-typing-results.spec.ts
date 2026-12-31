@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { countFrames, drawnFonts, expectIdle, stillness } from "./helpers";
+import { countFrames, drawnFonts, expectIdle, expectLimeRing, stillness } from "./helpers";
 import {
   againButton,
   clickOutside,
@@ -526,10 +526,7 @@ test.describe("the focus", () => {
     await openTyping(page);
     await finishRun(page);
     await expect(againButton(page)).toBeFocused();
-    // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
-    await expect(againButton(page)).toHaveCSS("outline-color", lime);
-    await expect(againButton(page)).toHaveCSS("outline-style", "solid");
-    await expect(againButton(page)).toHaveCSS("outline-width", "2px");
+    await expectLimeRing(againButton(page));
     await expect(page.getByRole("button", { name: "Restart" })).toHaveCount(0);
     await page.clock.runFor(800);
     for (const stop of [evidenceButton(page), copyButton(page)]) {

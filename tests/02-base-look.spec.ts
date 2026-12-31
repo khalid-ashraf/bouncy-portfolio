@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { drawnFonts, outsideRequests } from "./helpers";
+import { drawnFonts, expectLimeRing, outsideRequests } from "./helpers";
 
 const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
 const LIME = "rgb(198, 241, 53)";
@@ -49,8 +49,7 @@ test("the footer credits the source", async ({ page }) => {
   );
 });
 
-test("the js class is set before the first paint", async ({ page }) => {
-  // The browser cannot paint before <body> exists.
+test("the js class is set before <body> exists, so before the first paint", async ({ page }) => {
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {
       if (!document.body) return;
@@ -137,10 +136,7 @@ for (const width of [360, 1440]) {
       const focused = page.locator(":focus");
       await expect(focused, name).toHaveAttribute("data-tab-stop", String(index));
       await expect(focused, name).toBeInViewport();
-      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
-      await expect(focused, name).toHaveCSS("outline-color", LIME);
-      await expect(focused, name).toHaveCSS("outline-style", "solid");
-      await expect(focused, name).toHaveCSS("outline-width", "2px");
+      await expectLimeRing(focused, name);
     }
   });
 

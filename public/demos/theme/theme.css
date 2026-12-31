@@ -33,13 +33,11 @@
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 
   --nav-height: 60px;
-  /* The space beside the content, which is at most 1240px wide. */
   --gutter: max(32px, calc((100vw - 1240px) / 2));
 }
 
 html {
   color-scheme: dark;
-  /* Links to a section must not leave its top under the nav. */
   scroll-padding-top: var(--nav-height);
 }
 

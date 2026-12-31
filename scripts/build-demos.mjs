@@ -41,8 +41,7 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
-    what: "start of the app",
+    what: "start of the app, to wait for the fonts",
     files: "assets/*.js",
     find: /\(0,[\w$]+\.createRoot\)/g,
     replace:
@@ -114,8 +113,7 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // A canvas cannot ask a font for digits of equal width, so each digit gets the space of a zero.
-    what: "place for the score digits",
+    what: "place for score digits of equal width",
     files: "assets/*.js",
     find: /drawHud\(\)\{/g,
     replace:

@@ -202,7 +202,6 @@ test("turning the screen keeps the run going", async ({ page }) => {
   await openDino(page, url);
   const turn = async (viewport: typeof upright, view: number) => {
     await page.setViewportSize(viewport);
-    // The browser tells the game about the new size when it draws the page.
     await expect(page.locator("canvas")).toHaveJSProperty("height", view === PHONE ? 150 : 300);
     await page.clock.runFor(50);
     expect(await shown(page)).toBe(view);
@@ -522,8 +521,7 @@ test.describe("with a finger", () => {
       await up();
     }
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    // The browser takes a touch away from the page to scroll with it.
-    await expect(page.locator("html")).not.toHaveAttribute("data-cancelled");
+    await expect(page.locator("html"), "the browser takes no touch away to scroll").not.toHaveAttribute("data-cancelled");
     expect(loads).toBe(0);
   });
 

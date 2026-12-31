@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+const FRAME_MS = 16;
+
 interface Frame {
   rects: { x: number; y: number; w: number; h: number; colour: string }[];
   arcs: { x: number; y: number; r: number; colour: string }[];
@@ -74,9 +76,8 @@ export async function openDino(page: Page, url: string) {
   await page.goto(url);
   await page.locator("canvas").waitFor();
   await page.clock.pauseAt(Date.now() + 60_000);
-  // The page gets a frame at every multiple of 16ms. Starting on one makes the frames the same in every run.
-  const now = await page.evaluate(() => performance.now());
-  await page.clock.runFor(112 - (Math.floor(now) % 16));
+  const intoFrame = Math.floor(await page.evaluate(() => performance.now())) % FRAME_MS;
+  await page.clock.runFor(7 * FRAME_MS - intoFrame);
 }
 
 export async function lastFrame(page: Page) {

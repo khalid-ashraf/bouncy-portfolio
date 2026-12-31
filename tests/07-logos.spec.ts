@@ -9,6 +9,8 @@ const sizes = [
   { width: 2560, height: 1440 },
 ];
 
+const passTimeWithoutFrames = (page: Page, ms: number) => page.clock.fastForward(ms);
+
 const furthestFromHome = (page: Page) =>
   page.evaluate((falling) => {
     const boxes = (logos: string) =>
@@ -44,8 +46,7 @@ for (const size of sizes) {
       await page.clock.runFor(3000);
       expect(await furthestFromHome(page)).toBeLessThan(2);
       await scrollToStory(page, () => page.clock.runFor(48));
-      // Like a tab that was hidden for a while: time goes on, but there are no frames.
-      await page.clock.fastForward(8000);
+      await passTimeWithoutFrames(page, 8000);
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
 
@@ -115,9 +116,8 @@ test("only in development, the console names a missing part", { tag: "@timing" }
 
   const site = await startSite("dev");
   try {
-    // Vite logs its own lines too.
     const warnings = () => messages.filter((text) => text.startsWith("Logo physics"));
-    // Once with everything in place. Vite may load the page twice the first time.
+    // Vite may load the page twice the first time.
     await openWithout("nothing", `${site.url}/`);
     await expect(page.locator(falling)).toHaveCount(6);
     expect(warnings()).toEqual([]);

@@ -343,7 +343,7 @@ test.describe("the layout", () => {
       return x + width;
     };
     await page.keyboard.type((await shownText(page)).slice(0, 80));
-    await turnCapsLock(page, true);
+    await fakeCapsLock(page, true);
     await page.clock.runFor(1000);
     expect(await numbers(page)).toMatchObject({ time: 59, wpm: 960 });
     expect(await endOf(/WPM/)).toBeLessThan((await page.locator(".caps-lock").boundingBox())!.x);
@@ -780,8 +780,7 @@ test.describe("leaving", () => {
     await openTyping(page);
     const start = await typeStart(page, 20);
     const box = async () => (await page.locator(".box").boundingBox())!;
-    // The border is part of the box too. Zoomed out to 50%, the browser draws it two pixels wide.
-    for (const border of [1, 2]) {
+    for (const [zoom, border] of [["100%", 1], ["50%", 2]]) {
       await page.addStyleTag({ content: `.box { border-width: ${border}px !important; }` });
       const { x, y, width, height } = await box();
       const [left, middle, right] = [Math.round(x), Math.round(x + width / 2), Math.round(x + width) - 1];
@@ -791,7 +790,7 @@ test.describe("leaving", () => {
         [left, top], [right, top], [left, bottom], [right, bottom],
       ]) {
         await page.mouse.click(atX, atY);
-        expect(await typedText(page), `a border of ${border}px, after a click at ${atX}, ${atY}`).toBe(start);
+        expect(await typedText(page), `a border of ${border}px, as at ${zoom} zoom, after a click at ${atX}, ${atY}`).toBe(start);
       }
     }
     const { x, y, width, height } = await box();
@@ -1017,8 +1016,7 @@ test.describe("keys and text that must not break the run", () => {
     });
 });
 
-/** Presses and releases a key, with Caps Lock on or off. Playwright cannot turn it on. */
-const turnCapsLock = (page: Page, isOn: boolean) =>
+const fakeCapsLock = (page: Page, isOn: boolean) =>
   field(page).evaluate((el, modifierCapsLock) => {
     for (const type of ["keydown", "keyup"]) {
       el.dispatchEvent(new KeyboardEvent(type, { key: "CapsLock", bubbles: true, modifierCapsLock }));
@@ -1029,11 +1027,11 @@ test("a small warning shows while Caps Lock is on", async ({ page }) => {
   await openTyping(page);
   const warning = page.getByText("Caps Lock is on.");
   await expect(warning).toBeHidden();
-  await turnCapsLock(page, true);
+  await fakeCapsLock(page, true);
   await expect(warning).toBeVisible();
-  await turnCapsLock(page, false);
+  await fakeCapsLock(page, false);
   await expect(warning).toBeHidden();
-  await turnCapsLock(page, true);
+  await fakeCapsLock(page, true);
   await expect(warning).toBeVisible();
   await typeStart(page, 1);
   await expect(warning).toBeHidden();

@@ -28,13 +28,16 @@ const freePort = () =>
     });
   });
 
-/** Serves dist/ of this copy of the project on a free port, so that several can run at once. */
-export async function startSite() {
+/**
+ * Serves this copy of the project on a free port, so that several can run at once: the built site
+ * in dist/, or with "dev" the source files.
+ */
+export async function startSite(command: "preview" | "dev" = "preview") {
   const root = resolve(import.meta.dirname, "..");
   const port = await freePort();
   const url = `http://localhost:${port}`;
   const astro = resolve(root, "node_modules/astro/bin/astro.mjs");
-  const server: ChildProcess = spawn(process.execPath, [astro, "preview", "--ignore-lock", "--port", String(port)], {
+  const server: ChildProcess = spawn(process.execPath, [astro, command, "--ignore-lock", "--port", String(port)], {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
   });

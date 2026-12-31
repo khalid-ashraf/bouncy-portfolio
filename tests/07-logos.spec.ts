@@ -1,0 +1,103 @@
+import { expect, type Page, test } from "@playwright/test";
+import { countFrames, expectIdle } from "./helpers";
+import { startSite } from "./kit";
+import { atRest, falling, restingProblems, scrollPage, scrollToStory } from "./logos";
+
+const sizes = [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+  { width: 2560, height: 1440 },
+];
+
+/** How far the logo furthest from its place in the hero is away from it, in pixels. */
+const furthestFromHome = (page: Page) =>
+  page.evaluate((falling) => {
+    const centres = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      });
+    const homes = centres("[data-hero] [data-logo]");
+    return Math.max(...centres(falling).map(({ x, y }, index) => Math.hypot(x - homes[index].x, y - homes[index].y)));
+  }, falling);
+
+test("the logos fall, come to rest, leave the page idle and return to the hero", { tag: "@timing" }, async ({ page }) => {
+  await page.setViewportSize(sizes[1]);
+  await countFrames(page);
+  await page.goto("/");
+  await expect(page.locator(falling)).toHaveCount(6);
+  await atRest(page);
+  expect(await furthestFromHome(page)).toBeLessThan(2);
+
+  await scrollToStory(page);
+  await atRest(page);
+  expect(await restingProblems(page)).toEqual([]);
+  expect(await furthestFromHome(page)).toBeGreaterThan(300);
+  await expectIdle(page, 2);
+
+  await scrollPage(page, 0);
+  await atRest(page);
+  expect(await furthestFromHome(page)).toBeLessThan(2);
+});
+
+for (const size of sizes) {
+  test(`every logo rests on something in 5 falls at ${size.width}px, also after a pause in the air`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.clock.install();
+    await page.goto("/");
+    await expect(page.locator(falling)).toHaveCount(6);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    for (let fall = 1; fall <= 5; fall++) {
+      await scrollPage(page, 0);
+      await page.clock.runFor(3000);
+      expect(await furthestFromHome(page)).toBeLessThan(2);
+      await scrollToStory(page, () => page.clock.runFor(48));
+      // Like a tab that was hidden for a while: time goes on, but there are no frames.
+      await page.clock.fastForward(8000);
+      await page.clock.runFor(8000);
+      expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
+    }
+  });
+}
+
+test("with reduced motion, the logos stay in the hero", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await scrollToStory(page);
+  await expect(page.locator(falling)).toHaveCount(0);
+  await expect(page.locator("[data-hero] [data-logo]").filter({ visible: true })).toHaveCount(6);
+});
+
+test("only in development, the console names a missing part", { tag: "@timing" }, async ({ page, baseURL }) => {
+  const messages: string[] = [];
+  page.on("console", (message) => messages.push(message.text()));
+  page.on("pageerror", (error) => messages.push(String(error)));
+  const openWithout = async (part: string, url: string) => {
+    messages.length = 0;
+    await page.route(url, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll(new RegExp(` ${part}(?=[\\s=>])`, "g"), " data-gone");
+      await route.fulfill({ response, body });
+    });
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.unroute(url);
+  };
+  await openWithout("data-landing", `${baseURL}/`);
+  expect(messages).toEqual([]);
+
+  const site = await startSite("dev");
+  try {
+    // Vite logs its own lines too.
+    const warnings = () => messages.filter((text) => text.startsWith("Logo physics"));
+    // Once with everything in place. Vite may load the page twice the first time.
+    await openWithout("nothing", `${site.url}/`);
+    await expect(page.locator(falling)).toHaveCount(6);
+    expect(warnings()).toEqual([]);
+    for (const part of ["data-landing", "data-logo", "data-letters", "data-solid", "data-swings"]) {
+      await openWithout(part, `${site.url}/`);
+      await expect.poll(warnings, { message: `without ${part}` }).toEqual([expect.stringContaining(`[${part}]`)]);
+    }
+  } finally {
+    await site.stop();
+  }
+});

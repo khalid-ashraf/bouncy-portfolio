@@ -120,8 +120,10 @@ export function startLogoPhysics() {
   let width = 0;
   let frame = 0;
   let lastTime = 0;
-  let calmSince = 0;
-  let wokenAt = 0;
+  // Counted in time that was simulated, unlike the source. By the clock, a tab that was hidden
+  // during the fall, or a slow computer, would stop the logos in the air.
+  let calm = 0;
+  let awake = 0;
   let snapshot: Array<{ x: number; y: number; angle: number }> = [];
   let grip: Matter.Constraint | null = null;
   let builtFor = "";
@@ -404,8 +406,11 @@ export function startLogoPhysics() {
 
     // At rest means nothing went anywhere for half a second. Contacts can tremble forever.
     const swinging = hung.some(({ lean, speed }) => lean || speed);
-    if (grip || swinging || hasMoved()) calmSince = time;
-    const done = time - calmSince > 500 || (!grip && time - wokenAt > 7000);
+    awake += elapsed;
+    calm = grip || swinging || hasMoved() ? 0 : calm + elapsed;
+    // Unlike the source, the limit waits for a logo that has just slipped off something.
+    const falling = logos.some(({ body, touching }) => !touching || body.speed > 1);
+    const done = calm > 500 || (!grip && !falling && awake > 7000);
     frame = done ? 0 : requestAnimationFrame(tick);
   }
 
@@ -424,9 +429,9 @@ export function startLogoPhysics() {
 
   // The loop stops when everything has come to rest, so an idle page costs nothing.
   function wake() {
-    calmSince = wokenAt = performance.now();
+    calm = awake = 0;
     if (frame) return;
-    lastTime = calmSince;
+    lastTime = performance.now();
     frame = requestAnimationFrame(tick);
   }
 

@@ -142,16 +142,17 @@ export const restingProblems = (page: Page) =>
       }
       return nearest;
     };
-    const touches = (logo: Box, support: Box) => {
+    // Deeper than `overlap`, it hangs in front of the thing instead of lying on it.
+    const touches = (logo: Box, support: Box, overlap = 4) => {
       const pixels = gap(logo, support);
-      // Deeper than this, it hangs in front of the thing instead of lying on it.
-      return pixels < 3 && pixels > -4;
+      return pixels < 3 && pixels > -overlap;
     };
     const resting = new Set(logos.filter((logo) => supports.some((support) => touches(logo, support))));
     for (let found = -1; found !== resting.size; ) {
       found = resting.size;
       for (const logo of logos) {
-        if ([...resting].some((other) => other !== logo && touches(logo, other))) resting.add(logo);
+        // Logos never fall through each other, but a heavy one presses into the one below.
+        if ([...resting].some((other) => other !== logo && touches(logo, other, 12))) resting.add(logo);
       }
     }
     const gaps = (logo: Box) =>

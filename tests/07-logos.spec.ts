@@ -18,6 +18,15 @@ const furthestFromHome = (page: Page) =>
     return Math.max(...boxes(falling).map(({ x, y }, index) => Math.hypot(x - homes[index].x, y - homes[index].y)));
   }, falling);
 
+/** Opens the page with a stopped clock, on which the logos float at the top. */
+async function openStopped(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator(falling)).toHaveCount(6);
+  await page.clock.pauseAt(Date.now() + 60_000);
+}
+
 test("the logos fall, come to rest, leave the page idle and return to the hero", { tag: "@timing" }, async ({ page }) => {
   await page.setViewportSize(sizes[1]);
   await countFrames(page);
@@ -41,11 +50,7 @@ test("the logos fall, come to rest, leave the page idle and return to the hero",
 // just slipped off something would stay in the air. That happened in about 1 fall in 100.
 for (const size of sizes) {
   test(`every logo rests on something at ${size.width}px in 5 falls, also after a pause in the air or a turn at the top`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await page.clock.install();
-    await page.goto("/");
-    await expect(page.locator(falling)).toHaveCount(6);
-    await page.clock.pauseAt(Date.now() + 60_000);
+    await openStopped(page, size);
     for (let fall = 1; fall <= 5; fall++) {
       await scrollPage(page, 0);
       await page.clock.runFor(3000);
@@ -56,20 +61,47 @@ for (const size of sizes) {
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
 
-      // Up to the top and down again, while the logos are still on their way back. With a pause near
-      // the top, the floor holds them where they are for a while.
+      // Up to the top and straight down again, while the logos are still on their way back.
       await scrollPage(page, 0);
       await page.clock.runFor(100);
-      if (fall > 2) {
-        await scrollPage(page, 150);
-        await page.clock.runFor(3000);
-      }
       await scrollToStory(page, () => page.clock.runFor(48));
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}, after a short visit to the top`).toEqual([]);
     }
   });
 }
+
+// The bottom of the screen can hold a logo in front of a window or a tile. It then slides out sideways.
+test("a logo in front of a window that is wider than the page does not slide back and forth", async ({ page }) => {
+  await openStopped(page, { width: 768, height: 1024 });
+  await scrollPage(page, 150);
+  // It slides to the edge of the page first, for about 5 seconds.
+  await page.clock.runFor(8000);
+  const places = () =>
+    page.locator(falling).evaluateAll((logos) => logos.map((logo) => logo.getBoundingClientRect().x));
+  const before = await places();
+  for (let check = 0; check < 5; check++) {
+    await page.clock.runFor(400);
+    const moved = (await places()).map((x, index) => Math.abs(x - before[index]));
+    expect(Math.max(...moved), "pixels sideways").toBeLessThan(40);
+  }
+});
+
+test("on a phone, no logo gets stuck at the edge of the page after a short visit to the top", async ({ page }) => {
+  await openStopped(page, sizes[0]);
+  await scrollToStory(page, () => page.clock.runFor(48));
+  for (let visit = 1; visit <= 10; visit++) {
+    await page.clock.runFor(8000);
+    // The logos are still on their way back to the hero when the reader leaves the top and stops.
+    await scrollPage(page, 0);
+    await page.clock.runFor(100);
+    await scrollPage(page, 150);
+    await page.clock.runFor(3000);
+    await scrollToStory(page, () => page.clock.runFor(48));
+    await page.clock.runFor(16_000);
+    expect(await restingProblems(page), `visit ${visit}`).toEqual([]);
+  }
+});
 
 test("with reduced motion, the logos stay in the hero", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

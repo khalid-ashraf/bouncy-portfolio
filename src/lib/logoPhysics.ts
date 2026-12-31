@@ -330,11 +330,10 @@ export function startLogoPhysics() {
     else if (inside.length > 0 && body.speed < 1.5) {
       const other = inside[0]!.bodyA === body ? inside[0]!.bodyB : inside[0]!.bodyA;
       logo.slide ||= x < other.position.x ? -1 : 1;
-      // Unlike the source, it turns back at the edge of the page. Pushed against it, it would hang there.
-      const reach = EDGE_INSET + size * 0.6;
-      if (x < reach) logo.slide = 1;
-      else if (x > width - reach) logo.slide = -1;
-      Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
+      // Unlike the source, it is not pushed any more at the edge of the page, or it would hang there.
+      const reach = EDGE_INSET + size * 0.65;
+      const atEdge = logo.slide < 0 ? x < reach : x > width - reach;
+      if (!atEdge) Body.setVelocity(body, { x: logo.slide * 3, y: body.velocity.y });
     }
     const inset = size * 0.3;
     const drift = Math.max(shelf.left + inset - x, 0) + Math.min(shelf.right - inset - x, 0);

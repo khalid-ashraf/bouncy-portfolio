@@ -21,6 +21,15 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 5. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 6. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
 
+## Know when to stop
+1. First the "Done when" items, then the fixes from your brief. Finish these, however long they take.
+2. Then at most **15 minutes** of extra checks. Pick the ones most likely to matter to a real visitor or user, not every size and combination.
+3. Then report, even if ideas are left. List them under "Not checked".
+
+If the task says how often a flaw may happen, stop looking into one that is rarer, and give your count.
+
+After each part, add one line to `.scratch/progress.md`: the time, what is done, what comes next and what you found. Others read it to see how far you are.
+
 ## Targeted recheck
 If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then do this instead of the list above:
 1. Read `git diff <checked commit>..HEAD`, in every repo the task changes.

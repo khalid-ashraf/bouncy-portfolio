@@ -22,8 +22,8 @@ If no task number was given, ask for it and stop. Never start another task or an
 - **If you were interrupted,** for example by a usage limit or a restart, check that nothing is still running. Then go on from `.scratch/resume.md`, `git log` and `git status`. Do not redo what is already done and checked.
 - **Short briefs.** Give the task number, branch, commit and PR, and point to the files. Do not repeat what the files say, and do not tell a checker what result you expect.
 - **Know what each result covers.** A pass covers the commit it checked. After a fix it still counts for everything the fix cannot affect, and the full test or a recheck covers the rest. CI must always pass on the head commit.
-- **Settle every reported problem as soon as you read it**, including side remarks from a `PASS` and what you noticed yourself. Put each one in `.scratch/findings.md` as one of: **fix**, **ask Khalid**, or **leave**, with the reason. **Leave** is only for notes, never for a blocking finding. Never start another agent while a reported problem is missing from that list.
-- **Ask Khalid early.** If only he can settle something, such as a visible change the task does not allow for, ask before the next agent that depends on the answer. Put all open questions in one message, each with your recommendation. A question is not a failed round. Record his answer in the task and on the PR, so that no checker raises it again.
+- **Settle every reported problem as soon as you read it**, including side remarks from a `PASS` and what you noticed yourself. A flaw that is rarer or smaller than the task allows is a note, not a finding: list it, and do not chase it. Put each one in `.scratch/findings.md` as one of: **fix**, **ask Khalid**, or **leave**, with the reason. **Leave** is only for notes, never for a blocking finding. Never start another agent while a reported problem is missing from that list.
+- **Ask Khalid early.** If only he can settle something, such as a visible change the task does not allow for, ask before the next agent that depends on the answer. A question that a reviewer or tester raises for him goes to him first: do not turn it into a fix or answer it yourself, unless the task or the plan already answers it, and then quote that line. Put all open questions in one message, each with your recommendation. A question is not a failed round. Record his answer in the task and on the PR, so that no checker raises it again.
 - **Everything on GitHub is public.** Before each push, and before posting each PR body or comment, run:
   `node .claude/skills/ship-task/check-private.mjs [text files to post]`
   A Git hook repeats this check before every push. Never go around it with `--no-verify`.
@@ -45,6 +45,7 @@ Before you build anything, read the task and its plan sections. Look for:
 - behaviour that is left open, such as what a click on another control does in the middle of a run
 - words like "exactly as now" that a needed change would break
 - open questions about this task from earlier PRs
+- anything random or measured, for which the task does not say what is good enough: how often a flaw may happen, and how big it may be. Suggest a number
 
 Settle what the plan, the rules or a sensible default already answers. Ask Khalid about the rest in one message. Write everything you settled into the task, under "Settled before the build", so that every checker goes by the same answers as you. If nothing is open for him, go on without asking.
 

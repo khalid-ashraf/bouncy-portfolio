@@ -72,7 +72,7 @@ Give one of these, or leave the finding out:
 - a failing test or script, with its command and output
 - an exact code path: `file:line`, the input that triggers it, and the wrong result
 
-**Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. If something differs from the task but is openly listed in the PR, and might be better, put it under "Questions for Khalid" with proof, not under blocking. If the PR or the task records his answer, it is settled. Report every problem the first time you see it, at the level you mean: do not leave a note now that would block later. Do not report personal taste. No findings is a good result.
+**Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. If the task says how often a flaw may happen, or how big it may be, a rarer or smaller one is a note too: give your count. If something differs from the task but is openly listed in the PR, and might be better, put it under "Questions for Khalid" with proof, not under blocking. If the PR or the task records his answer, it is settled. For every line of the task, ask whether your check would notice if it were broken. Report every problem the first time you see it, at the level you mean: do not leave a note now that would block later. Do not report personal taste. No findings is a good result.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.

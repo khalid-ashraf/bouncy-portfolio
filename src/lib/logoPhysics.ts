@@ -10,7 +10,7 @@ const EDGE_INSET = 10;
 const SLIDE_STEPS = 180;
 /** How far the pointer can pull ahead of a logo. Further, it would pull the logo through things. */
 const PULL = 120;
-/** A logo pressed this far into something falls through it, unless it is the landing: nothing is below that. */
+/** A logo pressed this far into something is not stopped by it any more. */
 const WEDGED = 4;
 
 /** What the physics looks for on the page. */
@@ -245,9 +245,10 @@ export function startLogoPhysics() {
     });
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
-    // On a rebuild the logos keep their place, so a resize does not restart the fall. Only those that
-    // would now be inside the landing or below it start above it, because they could not fall out of it.
-    const landingTop = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
+    // On a rebuild the logos keep their place, so a resize does not restart the fall.
+    // One that would now be inside the landing or below it could not fall out of it, so it starts above it,
+    // and above the others that do. Together in one place, they would press each other into the letters.
+    let free = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
     const previous = new Map(logos.map((logo) => [logo.el, logo.body]));
     logos = logoElements.map((el, index) => {
       const { left, top, size, angle } = homes[index]!;
@@ -255,7 +256,7 @@ export function startLogoPhysics() {
       const old = previous.get(el);
       const body = Bodies.rectangle(
         Math.min(old?.position.x ?? home.x, width - size / 2),
-        Math.min(old?.position.y ?? home.y, landingTop - size / 2),
+        old?.position.y ?? home.y,
         size,
         size,
         {
@@ -266,9 +267,14 @@ export function startLogoPhysics() {
           frictionStatic: 0.8,
           frictionAir: 0.01,
           density: 0.0022,
-          collisionFilter: { category: LOGO, mask: GHOST },
+          collisionFilter: { category: LOGO, mask: old ? GHOST | LANDING : GHOST },
         },
       );
+      const { max } = body.bounds;
+      if (old && (max.y > shelf.bottom + WEDGED || Query.collides(body, ledges).some(({ depth }) => depth > WEDGED))) {
+        Body.setPosition(body, { x: body.position.x, y: body.position.y + free - max.y });
+        free = body.bounds.min.y;
+      }
       Composite.add(engine.world, body);
       // The pointer keeps hold of a logo that is being dragged during a resize.
       if (grip && old && grip.bodyB === old) grip.bodyB = body;
@@ -295,7 +301,11 @@ export function startLogoPhysics() {
   Events.on(engine, "collisionActive", ({ pairs }) => {
     for (const pair of pairs) {
       for (const logo of logos) {
-        if (logo.body === pair.bodyA || logo.body === pair.bodyB) logo.touching = true;
+        if (logo.body !== pair.bodyA && logo.body !== pair.bodyB) continue;
+        // Unlike the source, something beside or above it does not count: a logo cannot rest on that.
+        // The types do not know the count. Places in the list after it are empty or old.
+        const { supports, supportCount } = pair.collision as Matter.Collision & { supportCount: number };
+        if (supports.slice(0, supportCount).some(({ y }) => y > logo.body.position.y)) logo.touching = true;
       }
     }
   });
@@ -328,14 +338,30 @@ export function startLogoPhysics() {
     const inThings = Query.collides(body, things);
     const inLedges = Query.collides(body, ledges);
     // It stays solid from then on, unless it was thrown or pulled so hard that it is stuck in something.
-    const stuck = grip?.bodyB !== body && body.speed < 0.6 && inThings.some(({ depth }) => depth > WEDGED);
-    const meets = (kind: number, inside: Matter.Collision[]) =>
-      !leftBehind && (mask & kind || inside.length === 0) ? kind : 0;
-    body.collisionFilter.mask = GHOST | (stuck ? 0 : meets(THING, inThings)) | meets(LANDING, inLedges);
+    const slow = grip?.bodyB !== body && body.speed < 0.6;
+    const meets = (kind: number, inside: Matter.Collision[]) => {
+      const stuck = slow && inside.some(({ depth }) => depth > WEDGED);
+      return !leftBehind && !stuck && (mask & kind || inside.length === 0) ? kind : 0;
+    };
+    body.collisionFilter.mask = GHOST | meets(THING, inThings) | meets(LANDING, inLedges);
     return [
       ...(body.collisionFilter.mask & THING ? [] : inThings),
       ...(body.collisionFilter.mask & LANDING ? [] : inLedges),
     ];
+  }
+
+  /** How far a logo has to slide to that side until it is in front of nothing. Infinity if it cannot get there. */
+  function wayOut({ body, size }: Logo, side: -1 | 1) {
+    const half = size / 2;
+    const { x, y } = body.position;
+    const blocks = [...things, ...ledges].filter(({ bounds: { min, max } }) => min.y < y + half - 1 && max.y > y - half + 1);
+    let at = x;
+    while (at - half > EDGE_INSET && at + half < width - EDGE_INSET) {
+      const block = blocks.find(({ bounds: { min, max } }) => min.x < at + half - 1 && max.x > at - half + 1);
+      if (!block) return Math.abs(at - x);
+      at = side < 0 ? block.bounds.min.x - half : block.bounds.max.x + half;
+    }
+    return Infinity;
   }
 
   function fall(logo: Logo) {
@@ -349,8 +375,7 @@ export function startLogoPhysics() {
     if (logo.slide) logo.slid++;
     if (body.collisionFilter.mask === SOLID || leftBehind) logo.slide = logo.slid = 0;
     else if (inside.length > 0 && body.speed < 1.5) {
-      const other = inside[0]!.bodyA === body ? inside[0]!.bodyB : inside[0]!.bodyA;
-      logo.slide ||= x < other.position.x ? -1 : 1;
+      logo.slide ||= wayOut(logo, -1) < wayOut(logo, 1) ? -1 : 1;
       // Unlike the source, it is not pushed any more at the edge of the page, or it would hang there.
       const reach = EDGE_INSET + size * 0.65;
       const atEdge = logo.slide < 0 ? x < reach : x > width - reach;

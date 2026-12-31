@@ -57,7 +57,8 @@ export async function atRest(page: Page) {
 
 /**
  * The resting check of "Testing the logos" in one list of problems. A logo rests on what its lower
- * half touches, and on another logo only if that one rests too.
+ * half touches, and on another logo only if that one rests too. It must not cover the story heading,
+ * because it would stay there.
  */
 export const restingProblems = (page: Page) =>
   page.evaluate((falling) => {
@@ -179,6 +180,9 @@ export const restingProblems = (page: Page) =>
         return [
           ...(logo.y < baseline ? [] : [`${at} is below the story heading`]),
           ...(logo.x >= -logo.width / 2 && logo.x <= width + logo.width / 2 ? [] : [`${at} is off the page`]),
+          ...heading
+            .filter((letter) => distance(letter.x, letter.y, logo) < 0)
+            .map((letter) => `${at} covers ${letter.name} of the story heading`),
           ...(resting.has(logo) ? [] : [`${at} rests on nothing. Gaps: ${gaps(logo)}`]),
         ];
       }),

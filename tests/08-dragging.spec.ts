@@ -30,7 +30,7 @@ test("a longer page moves no logo, and all rest again after the width changes", 
   await page.clock.runFor(3000);
   await fall(page);
   // First in the middle of that fall, then at rest: the heading moves up and down by hundreds of pixels.
-  for (const width of [1100, 768, 1100, 390, 1100]) {
+  for (const width of [1100, 768, 1440, 390, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
     await page.clock.runFor(200);

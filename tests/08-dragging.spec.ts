@@ -10,9 +10,13 @@ const places = (page: Page) =>
     }),
   );
 
-/** The furthest any logo is from where it was, in pixels. */
-const furthest = (before: { x: number; y: number }[], after: { x: number; y: number }[]) =>
-  Math.max(...after.map(({ x, y }, index) => Math.hypot(x - before[index].x, y - before[index].y)));
+type Place = { x: number; y: number };
+
+/** How far each logo is from where it was, in pixels. */
+const distances = (before: Place[], after: Place[]) =>
+  after.map(({ x, y }, index) => Math.hypot(x - before[index].x, y - before[index].y));
+
+const furthest = (before: Place[], after: Place[]) => Math.max(...distances(before, after));
 
 const fall = (page: Page) => scrollToStory(page, () => page.clock.runFor(48));
 
@@ -26,11 +30,18 @@ test("a longer page moves no logo, and all rest again after the width changes", 
   await page.clock.runFor(4000);
   expect(furthest(before, await places(page))).toBeLessThan(2);
 
+  await page.setViewportSize({ width: 1439, height: 900 });
+  await settled(page);
+  await page.clock.runFor(16_000);
+  // One that only just held on may slip, and take another with it.
+  const moved = distances(before, await places(page)).filter((pixels) => pixels > 40);
+  expect(moved.length, "logos that fell when the window became 1px narrower").toBeLessThan(3);
+
   await scrollPage(page, 0);
   await page.clock.runFor(3000);
   await fall(page);
   // First in the middle of that fall, then at rest: the heading moves up and down by hundreds of pixels.
-  for (const width of [1100, 768, 1440, 390, 1100]) {
+  for (const width of [1100, 768, 1440, 768, 1440, 390, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
     await page.clock.runFor(200);

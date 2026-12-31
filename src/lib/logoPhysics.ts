@@ -245,7 +245,7 @@ export function startLogoPhysics() {
     });
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
-    // On a rebuild the logos keep their place, so a resize does not restart the fall.
+    // On a rebuild the logos keep their place and stay solid, so those that still lie on something do not fall.
     // One that would now be inside the landing or below it could not fall out of it, so it starts above it,
     // and above the others that do. Together in one place, they would press each other into the letters.
     let free = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
@@ -267,7 +267,7 @@ export function startLogoPhysics() {
           frictionStatic: 0.8,
           frictionAir: 0.01,
           density: 0.0022,
-          collisionFilter: { category: LOGO, mask: old ? GHOST | LANDING : GHOST },
+          collisionFilter: { category: LOGO, mask: old ? SOLID : GHOST },
         },
       );
       const { max } = body.bounds;

@@ -9,16 +9,13 @@ const sizes = [
   { width: 2560, height: 1440 },
 ];
 
-/** How far the logo furthest from its place in the hero is away from it, in pixels. */
+/** How far the copies are from the logos in the hero, in pixels: the worst corner. A wrong angle counts too. */
 const furthestFromHome = (page: Page) =>
   page.evaluate((falling) => {
-    const centres = (selector: string) =>
-      [...document.querySelectorAll(selector)].map((el) => {
-        const { x, y, width, height } = el.getBoundingClientRect();
-        return { x: x + width / 2, y: y + height / 2 };
-      });
-    const homes = centres("[data-hero] [data-logo]");
-    return Math.max(...centres(falling).map(({ x, y }, index) => Math.hypot(x - homes[index].x, y - homes[index].y)));
+    const boxes = (logos: string) =>
+      [...document.querySelectorAll(`${logos} > *`)].map((card) => card.getBoundingClientRect());
+    const homes = boxes("[data-hero] [data-logo]");
+    return Math.max(...boxes(falling).map(({ x, y }, index) => Math.hypot(x - homes[index].x, y - homes[index].y)));
   }, falling);
 
 test("the logos fall, come to rest, leave the page idle and return to the hero", { tag: "@timing" }, async ({ page }) => {
@@ -82,7 +79,9 @@ test("only in development, the console names a missing part", { tag: "@timing" }
     await page.goto(url, { waitUntil: "networkidle" });
     await page.unroute(url);
   };
-  await openWithout("data-landing", `${baseURL}/`);
+  // Without letters the logos still start, which shows when to look.
+  await openWithout("data-letters", `${baseURL}/`);
+  await expect(page.locator(falling)).toHaveCount(6);
   expect(messages).toEqual([]);
 
   const site = await startSite("dev");

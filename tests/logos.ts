@@ -27,20 +27,23 @@ export async function scrollToStory(page: Page, pause: () => Promise<unknown> = 
   }
 }
 
-/** Waits until the page has asked for no frame for a second. Call `countFrames` before opening the page. */
+/**
+ * Waits until the page has asked for no frame for a second. The physics stops after 15 seconds at
+ * the latest, but nearly always within 8. Call `countFrames` before opening the page.
+ */
 export async function atRest(page: Page) {
   const count = () => page.evaluate(() => document.documentElement.dataset.frames);
   let before = await count();
   if (!before) throw new Error("The frames are not counted.");
   let since = Date.now();
-  for (const end = Date.now() + 11_000; Date.now() < end; ) {
+  for (const end = Date.now() + 17_000; Date.now() < end; ) {
     await wait(100);
     const now = await count();
     if (now !== before) since = Date.now();
     else if (Date.now() - since >= 1000) return;
     before = now;
   }
-  throw new Error("The logos still move after 10 seconds.");
+  throw new Error("The logos still move after 16 seconds.");
 }
 
 /**

@@ -37,8 +37,10 @@ test("the logos fall, come to rest, leave the page idle and return to the hero",
   expect(await furthestFromHome(page)).toBeLessThan(2);
 });
 
+// One known bug is too rare for these: if the physics always stopped after 7 seconds, a logo that has
+// just slipped off something would stay in the air. That happened in about 1 fall in 100.
 for (const size of sizes) {
-  test(`every logo rests on something in 5 falls at ${size.width}px, also after a pause in the air`, async ({ page }) => {
+  test(`every logo rests on something at ${size.width}px in 5 falls, also after a pause in the air or a turn at the top`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.clock.install();
     await page.goto("/");
@@ -51,8 +53,15 @@ for (const size of sizes) {
       await scrollToStory(page, () => page.clock.runFor(48));
       // Like a tab that was hidden for a while: time goes on, but there are no frames.
       await page.clock.fastForward(8000);
-      await page.clock.runFor(8000);
+      await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
+
+      // Up to the top and straight down again, while the logos are still on their way back.
+      await scrollPage(page, 0);
+      await page.clock.runFor(100);
+      await scrollToStory(page, () => page.clock.runFor(48));
+      await page.clock.runFor(16_000);
+      expect(await restingProblems(page), `fall ${fall}, after a short visit to the top`).toEqual([]);
     }
   });
 }

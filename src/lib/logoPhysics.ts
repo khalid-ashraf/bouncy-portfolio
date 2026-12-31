@@ -120,8 +120,8 @@ export function startLogoPhysics() {
   let width = 0;
   let frame = 0;
   let lastTime = 0;
-  // Counted in time that was simulated, unlike the source. By the clock, a tab that was hidden
-  // during the fall, or a slow computer, would stop the logos in the air.
+  // Milliseconds, with at most 34 for each frame. The source goes by the clock, so a tab that was
+  // hidden during the fall, or a slow computer, would stop the logos in the air.
   let calm = 0;
   let awake = 0;
   let snapshot: Array<{ x: number; y: number; angle: number }> = [];
@@ -394,7 +394,10 @@ export function startLogoPhysics() {
     // The bottom of the screen carries the logos down with the reader. It never lifts them back up.
     const carried = scrollY + innerHeight;
     const screenEnd = carried > carryEnd ? shelf.bottom : Math.min(carried, shelf.bottom);
-    floorTop = floating ? screenEnd : Math.max(floorTop, screenEnd);
+    // Unlike the source, the floor starts under logos that were still on their way back to the hero.
+    // Below it, they would fall out of the page.
+    const lowest = wasFloating ? Math.max(...logos.map(({ body }) => body.bounds.max.y)) : 0;
+    floorTop = floating ? screenEnd : Math.max(floorTop, screenEnd, Math.min(lowest, shelf.bottom));
     Body.setPosition(floor, { x: width / 2, y: floorTop + 500 });
 
     if (wasFloating && !floating) release();

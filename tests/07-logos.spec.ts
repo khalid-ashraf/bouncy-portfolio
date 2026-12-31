@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { countFrames, expectIdle } from "./helpers";
 import { startSite } from "./kit";
-import { atRest, falling, restingProblems, scrollPage, scrollToStory } from "./logos";
+import { atRest, falling, openStopped, restingProblems, scrollPage, scrollToStory } from "./logos";
 
 const sizes = [
   { width: 390, height: 844 },
@@ -17,15 +17,6 @@ const furthestFromHome = (page: Page) =>
     const homes = boxes("[data-hero] [data-logo]");
     return Math.max(...boxes(falling).map(({ x, y }, index) => Math.hypot(x - homes[index].x, y - homes[index].y)));
   }, falling);
-
-/** Opens the page with a stopped clock, on which the logos float at the top. */
-async function openStopped(page: Page, size: { width: number; height: number }) {
-  await page.setViewportSize(size);
-  await page.clock.install();
-  await page.goto("/");
-  await expect(page.locator(falling)).toHaveCount(6);
-  await page.clock.pauseAt(Date.now() + 60_000);
-}
 
 test("the logos fall, come to rest, leave the page idle and return to the hero", { tag: "@timing" }, async ({ page }) => {
   await page.setViewportSize(sizes[1]);

@@ -17,7 +17,7 @@ In `portfolio-tasks.md`: "Rules for every task", then the task. In `portfolio-pl
 1. Record `git rev-parse HEAD`. Name it in your report.
 2. Do not run `pnpm verify`: CI runs it on GitHub. Check with `gh pr checks` that it passed on exactly this commit. If it is still running, start with your own checks and look again before you report. If it failed, or did not run on this commit, the result is `FAIL`. If the task changes a game's own repo, run that repo's tests too, because CI cannot. Then build this commit, so that you test the right version.
 3. Test **each** "Done when" item yourself in the browser, with your own Playwright scripts in `.scratch/`.
-4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone.
+4. If your brief lists findings that were fixed after the reviews, reproduce each one as it was reported, and confirm that it is gone. Skip a fix that a reviewer already confirmed, unless the code it depends on has changed since. Say which ones you skipped, and at which commit they were confirmed. Do not run your checks on the old code as well, except to find out why one surprises you.
 5. Try what the task's tests miss: other widths, keyboard, reduced motion, JavaScript off, reloads, and odd timing, where they apply.
 6. For tasks 07-09 and 11, watch the motion as "Checking by eye" describes.
 

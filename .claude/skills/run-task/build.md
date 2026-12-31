@@ -12,13 +12,14 @@ On a first build, write a checklist in `.scratch/` with **every** line of the ta
 
 ## Build
 - Do only this task, or only these findings. Report anything else you notice.
+- **Write no comments.** If something needs explaining, use a better name, a smaller function or a clearer structure. The only exceptions are in "Hunt the comments" in `.claude/agents/code-reviewer.md`. The reason for a fix goes in the commit message and a test.
 - Write the task's tests, as "Tests" in the rules describes: few, and each one worth keeping. Prove everything else with a script that you do not keep. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`. `pnpm verify` runs these after the others, up to 4 at once. If it measures how fast or smooth something is, or must act within a fraction of a second, tag it with `@speed` instead: those run alone, last, and make everyone wait, so keep them few and short. Never use both tags. On a fix round, first add a test that fails because of the bug, where a test can show it.
 - Run `pnpm verify` and fix what fails. Never weaken, skip or delete a test, and never add retries, to get a pass.
 - Test random content with fixed choices that include the hardest cases, so that a pass never depends on luck.
 - If something must look or work "as now", compare it with `main` in every state, including after the end of a run.
 - **Every test you keep must have failed once,** either before the code existed or because you broke the code on purpose. A test that passes with the bug proves nothing. If a later fix changes what a test looks at, check this again.
 - Before you open the PR, go through the checklist and try each line in the built site. Fix what is missing.
-- Then read your whole diff once and clean it up: remove comments that only repeat the code, guards against things that cannot happen, unused code, and tests that repeat another one. Change no behaviour.
+- Then read your whole diff once and clean it up: remove guards against things that cannot happen, unused code, and tests that repeat another one. Change no behaviour.
 - If a finding is wrong, do not "fix" it. Handle it as a disputed finding.
 - If the task and the plan disagree, or you need a decision only Khalid can make, stop and ask him.
 

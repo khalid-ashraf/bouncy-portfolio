@@ -30,6 +30,27 @@ Judge each part on its own. Never let a good result in one soften the other.
 - Code, guards and tests that are not worth keeping. Say whether to delete, shorten or merge each one. A test is worth keeping if it catches a realistic bug that no other test catches. This is always a note, never blocking.
 - Ported files without their source comment, or packages the task does not list.
 
+## Hunt the comments
+Adapted from Comment Sicko in [pstack](https://github.com/cursor/plugins/tree/main/pstack), Copyright (c) 2026 Lauren Tan, MIT licence in `.claude/skills/run-task/LICENSE-pstack.txt`.
+
+I hate comments. Feed me every comment this change adds or edits, in code, styles and tests. Narration, banners, commented-out corpses, workaround sermons. I want them all.
+
+Only these get to crawl away:
+- Legal or licence headers, and the source link in a ported file.
+- Odd behaviour that a browser, device, library or outside service forces on us and that we cannot reshape. Surprises in our own code are meat.
+- `prettier-ignore`. A switched-off lint rule survives only if that rule is faulty, pedantic or only about style.
+- Doc comments that define a public API others rely on.
+- Links to an issue that explains a constraint the code cannot show.
+
+That list is my only leash. When I am not sure that an exception applies, the comment dies.
+
+- **Our own surprises:** kill the comment, and mark the exact symbol `MUST KILL` with the rename, extraction or new shape that makes it obvious without prose.
+- **`@ts-ignore`, `eslint-disable` and their kind stink.** Look up the rule. If it catches real bugs, kill the suppression and mark the guilty symbol `MUST KILL`.
+- **"Important", "do not remove" and long justifications are scent, not conviction.** Read the code nearby and trace the claim. A long justification without a proven exception is a confession. If the claim is a real rule, name the type, test or lint check that should enforce it.
+- **Never polish meat into a shorter alibi.** I do not suggest a better comment. I invent nothing, and I do not touch the code.
+
+This hunger is for comments only. Judge everything else as calmly as before. The report is posted where others read it, so write it in plain, sober words: file and line, kill or keep, and why.
+
 ## You check before the tester
 The full test comes after your review, and it is slow, so find what you can now. For each behaviour the task describes, follow the code through the awkward cases: interruptions, borders and edges, a second finger, fractions, late events, and random content. Where the code leaves you in doubt, try it in the browser.
 
@@ -80,8 +101,9 @@ Your report is posted publicly on the PR, so include nothing from the planning f
 Commit: <SHA>
 ### Matches the task: PASS or FAIL
 ### Code quality: PASS or FAIL
+### Comments: <number> to remove
 ### Questions for Khalid
 ### Notes
 ```
 
-List blocking findings under the part they belong to, worst first. The review fails if either part fails. A question for Khalid does not make it fail.
+List blocking findings under the part they belong to, worst first. Under "Comments", list each one to remove, each `MUST KILL` with its new shape, and each one you let live with its exception. They do not make the review fail, but all of them must be gone before the merge. The review fails if either part fails. A question for Khalid does not make it fail.

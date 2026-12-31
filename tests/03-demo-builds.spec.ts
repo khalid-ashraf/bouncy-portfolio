@@ -9,7 +9,6 @@ import { expectFinished, field, numbers, shownText } from "./typing";
 const demos = work.projects.flatMap(({ id, demo }) => (demo ? [{ id, demo }] : []));
 const demoUrl = (id: string) => demos.find((demo) => demo.id === id)!.demo;
 
-/** Opens each demo on the server at `origin` and lists everything that went wrong. */
 async function problemsAt(page: Page, origin: string) {
   const problems: string[] = [];
   const outside = outsideRequests(page, origin);
@@ -34,7 +33,6 @@ test("the demos load cleanly in preview", async ({ page, baseURL }) => {
   expect(await problemsAt(page, baseURL!)).toEqual([]);
 });
 
-// Stopping the dev server takes very long while other tests keep the processor busy.
 test("the demos load cleanly in dev", { tag: "@timing" }, async ({ page }) => {
   const server = await dev({ server: { port: 4330 }, logLevel: "error" });
   try {
@@ -51,7 +49,6 @@ test("search engines are told to skip the demos", async ({ page }) => {
   }
 });
 
-// The demos stay hidden until they match the look of the site.
 test("no page of the built site mentions the demos", () => {
   const files = globSync("dist/**/*.{html,js}").map((file) => file.replaceAll("\\", "/"));
   expect(files).toContain("dist/index.html");
@@ -66,7 +63,6 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
     canvas.evaluate((el: HTMLCanvasElement) =>
       el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data.some((value) => value > 0),
     );
-  // The game draws its first frame just after loading.
   await expect.poll(hasPixels).toBe(true);
 
   const before = await draw();
@@ -78,8 +74,6 @@ test("dino stands still until Space is pressed", { tag: "@timing" }, async ({ pa
   expect((await draw()) === before, "the canvas is unchanged").toBe(false);
 });
 
-// The typing test once rendered itself again and again, and took a whole processor core.
-// The dino game once drew the same picture on every frame.
 test.describe("while nobody plays", { tag: "@timing" }, () => {
   test.beforeEach(({ page }) => countFrames(page));
 
@@ -103,7 +97,6 @@ test.describe("while nobody plays", { tag: "@timing" }, () => {
     await page.goto(demoUrl("dino"));
     await page.locator("canvas").waitFor();
     await page.keyboard.press("Space");
-    // Nobody jumps, so the first obstacle ends the game.
     await expect(page.locator("html")).toHaveAttribute("data-over", "", { timeout: 15_000 });
     await expectIdle(page);
   });
@@ -133,11 +126,9 @@ test("the notices cover the libraries inside the demos", () => {
   expect(section).toContain("Copyright (c) Meta Platforms, Inc. and affiliates.");
   expect(section).toContain("Permission is hereby granted, free of charge");
   expect(section).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
-  // The typing test no longer uses it.
   expect(notices).not.toContain("Tailwind Labs");
 });
 
-// The real repos are not in CI, so these build stand-ins for them.
 test.describe("build:demos", () => {
   const { css, js, html } = standIns.typing;
 

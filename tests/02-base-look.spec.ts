@@ -6,7 +6,6 @@ const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
 const LIME = "rgb(198, 241, 53)";
 const CONTROLS = "a[href], button, summary, input, select, textarea, iframe, [tabindex]:not([tabindex='-1'])";
 
-/** Opens the page at rest: no entrance or smooth scrolling, and the fonts are in. */
 async function open(page: Page, width: number) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width, height: 900 });
@@ -78,7 +77,6 @@ for (const width of WIDTHS) {
     await open(page, width);
     const { scrollWidth, clientWidth, checked, cut } = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement;
-      // These may lean over the edge: hero windows, floating logos and the hidden skip link.
       const exempt = "[data-swings='large'], [data-logo], .skip-link";
       const cut: string[] = [];
       let checked = 0;
@@ -109,7 +107,6 @@ for (const width of WIDTHS) {
 
   test(`buttons and standalone links are at least 44px high at ${width}px`, async ({ page }) => {
     await open(page, width);
-    // Links inside a sentence are not standalone. offsetHeight ignores tilting.
     const heights = await page
       .locator("a[href]:not(p a), button")
       .evaluateAll((els) =>

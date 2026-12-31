@@ -9,7 +9,6 @@ const sizes = [
   { width: 2560, height: 1440 },
 ];
 
-/** How far the copies are from the logos in the hero, in pixels: the worst corner. A wrong angle counts too. */
 const furthestFromHome = (page: Page) =>
   page.evaluate((falling) => {
     const boxes = (logos: string) =>
@@ -37,8 +36,6 @@ test("the logos fall, come to rest, leave the page idle and return to the hero",
   expect(await furthestFromHome(page)).toBeLessThan(2);
 });
 
-// One known bug is too rare for these: if the physics always stopped after 7 seconds, a logo that has
-// just slipped off something would stay in the air. That happened in about 1 fall in 100.
 for (const size of sizes) {
   test(`every logo rests on something at ${size.width}px in 5 falls, also after a pause in the air or a turn at the top`, async ({ page }) => {
     await openStopped(page, size);
@@ -52,7 +49,6 @@ for (const size of sizes) {
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
 
-      // Up to the top and straight down again, while the logos are still on their way back.
       await scrollPage(page, 0);
       await page.clock.runFor(100);
       await scrollToStory(page, () => page.clock.runFor(48));
@@ -62,11 +58,9 @@ for (const size of sizes) {
   });
 }
 
-// The bottom of the screen can hold a logo in front of a window or a tile. It then slides out sideways.
 test("a logo in front of a window that is wider than the page does not slide back and forth", async ({ page }) => {
   await openStopped(page, { width: 768, height: 1024 });
   await scrollPage(page, 150);
-  // It slides to the edge of the page first, for about 5 seconds.
   await page.clock.runFor(8000);
   const places = () =>
     page.locator(falling).evaluateAll((logos) => logos.map((logo) => logo.getBoundingClientRect().x));
@@ -83,7 +77,6 @@ test("on a phone, no logo gets stuck at the edge of the page after a short visit
   await scrollToStory(page, () => page.clock.runFor(48));
   for (let visit = 1; visit <= 10; visit++) {
     await page.clock.runFor(8000);
-    // The logos are still on their way back to the hero when the reader leaves the top and stops.
     await scrollPage(page, 0);
     await page.clock.runFor(100);
     await scrollPage(page, 150);
@@ -116,7 +109,6 @@ test("only in development, the console names a missing part", { tag: "@timing" }
     await page.goto(url, { waitUntil: "networkidle" });
     await page.unroute(url);
   };
-  // Without letters the logos still start, which shows when to look.
   await openWithout("data-letters", `${baseURL}/`);
   await expect(page.locator(falling)).toHaveCount(6);
   expect(messages).toEqual([]);

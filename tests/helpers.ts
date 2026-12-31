@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** A live list of the page's requests that leave the site at `origin`. */
 export function outsideRequests(page: Page, origin: string) {
   const outside: string[] = [];
   page.on("request", (request) => {
@@ -10,7 +9,6 @@ export function outsideRequests(page: Page, origin: string) {
   return outside;
 }
 
-/** The font files the browser really drew the element's own text with. */
 export async function drawnFonts(page: Page, locator: Locator) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");
@@ -24,7 +22,6 @@ export async function drawnFonts(page: Page, locator: Locator) {
   return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
 }
 
-/** Waits until every animation that ends has ended. */
 export const stillness = (page: Page) =>
   page.waitForFunction(() =>
     document.getAnimations().every(
@@ -32,7 +29,6 @@ export const stillness = (page: Page) =>
     ),
   );
 
-/** Counts the frames the page asks for, for `expectIdle`. Call it before opening the page. */
 export function countFrames(page: Page) {
   return page.addInitScript(() => {
     const request = window.requestAnimationFrame;
@@ -47,7 +43,6 @@ export function countFrames(page: Page) {
   });
 }
 
-/** Checks that the page asks for no frames, changes nothing and leaves the processor alone. */
 export async function expectIdle(page: Page, seconds = 1) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");

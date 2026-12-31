@@ -83,7 +83,6 @@ const logos: LogoId[] = ["react", "typescript", "tailwind", "nextjs", "node", "r
     [data-logo="nextjs"] { --x: 75cqw; --y: 14cqw; --s: 24cqw; --rot: 13deg; }
   }
 
-  /* Foldables and tablets: one row across the page, above the headline and the phone. */
   @media (560px < width <= 900px) {
     .logos {
       height: calc(var(--v) * 176);
@@ -122,12 +121,10 @@ const logos: LogoId[] = ["react", "typescript", "tailwind", "nextjs", "node", "r
     [data-logo="typescript"] { --x: 236; --y: 168; --s: 126; --rot: 10deg; }
     [data-logo="tailwind"] { --x: 606; --y: 32; --s: 74; --rot: 15deg; }
     [data-logo="nextjs"] { --x: 566; --y: 606; --s: 124; --rot: -11deg; }
-    /* The two small ones hold on to the left edge of the window. */
     [data-logo="node"] { --x: -114; --y: 318; --s: 62; --rot: -9deg; }
     [data-logo="redux"] { --x: -116; --y: 640; --s: 70; --rot: 12deg; }
   }
 
-  /* The copy is wider next to the smaller window, so they move onto the window. */
   @media (900px < width <= 1080px) {
     [data-logo="node"] { --x: -36; --y: 304; }
     [data-logo="redux"] { --x: -64; --y: 660; }

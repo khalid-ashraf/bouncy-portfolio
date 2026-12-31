@@ -7,7 +7,6 @@ test("nothing lies over or under the heading, the intro or the buttons", async (
   await page.goto("/");
   // Logos let clicks through, so the browser would not report them.
   await page.addStyleTag({ content: "[data-logo] { pointer-events: auto }" });
-  // Also both sides of the breakpoints where the layout changes.
   for (const width of [...widths, 561, 900, 901]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
@@ -21,12 +20,10 @@ test("nothing lies over or under the heading, the intro or the buttons", async (
         for (const { left, top, right, bottom } of boxes) {
           for (let x = left + 4; x < right; x += 4) {
             for (let y = top + 4; y < bottom; y += 4) {
-              // Everything at this point, because the text is above the logos on narrow pages.
               const hits = document.elementsFromPoint(x, y);
               points++;
               if (!hits.length) touching.add(`${el.textContent!.trim()}: outside the window`);
               for (const hit of hits) {
-                // Letters are a little taller than their line, so the parent may show around it.
                 if (!el.contains(hit) && !hit.contains(el)) touching.add(`${el.textContent!.trim()}: ${hit.outerHTML.slice(0, 80)}`);
               }
             }
@@ -78,7 +75,6 @@ test("the whole dino window can be clicked, also next to the text", async ({ pag
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
     const box = (await page.getByRole("link", { name: "dino game" }).boundingBox())!;
-    // Just inside the left edge, at the height of the buttons.
     const { y, height } = (await page.locator("[data-hero] a").first().boundingBox())!;
     const link = await page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.matches("[data-swings]"),

@@ -32,7 +32,6 @@ const summary = (page: Page) => page.getByRole("status").first();
 const saveBests = (page: Page, bests: object) =>
   page.evaluate((bests) => localStorage.setItem("typing-test:bests", JSON.stringify(bests)), bests);
 
-/** Presses the keys at a steady speed over the given seconds, and stops the clock after the last one. */
 async function typeOver(page: Page, keys: string, seconds: number) {
   for (let i = 0; i < seconds; i++) {
     const [from, to] = [i, i + 1].map((second) => Math.round((keys.length * second) / seconds));
@@ -41,21 +40,17 @@ async function typeOver(page: Page, keys: string, seconds: number) {
   }
 }
 
-/** Types this many correct letters at once, and waits for the end. */
 async function finishRun(page: Page, letters = 50, seconds = 15) {
   await page.keyboard.type((await shownText(page)).slice(0, letters));
   await page.clock.runFor(seconds * 1000);
   await expectFinished(page);
 }
 
-/** Everything on the page, to see whether anything changed. */
 const wholePage = (page: Page) => page.locator("#root").innerHTML();
 
 test.describe("the numbers, the chart and the missed keys", () => {
-  /** A key press. The expected results are worked out from this list, not with the game's code. */
   type Press = { key: string; time: number; isWrong: boolean };
 
-  // 137ms, so that no key comes exactly at a whole second.
   const GAP = 137;
 
   async function play(page: Page, keys: { key: string; isWrong?: boolean }[], length = 15_000) {
@@ -70,7 +65,6 @@ test.describe("the numbers, the chart and the missed keys", () => {
     return presses.filter(({ key }) => key !== "Backspace");
   }
 
-  /** The points of the line and the crosses, as milliseconds and raw WPM. */
   async function drawn(page: Page, length: number, highest: number) {
     const [line, crosses] = await page.locator(".plot").evaluate((plot) => [
       plot.querySelector(".line")!.getAttribute("d")!.match(/[\d.e-]+ [\d.e-]+/g)!.map((pair) => pair.split(" ").map(Number)),
@@ -121,7 +115,6 @@ test.describe("the numbers, the chart and the missed keys", () => {
   test("of a clean run", async ({ page }) => {
     const text = (await shownText(page)).slice(0, 70);
     const presses = await play(page, [...text].map((key) => ({ key })));
-    // 70 letters and spaces in a quarter of a minute.
     expect(await results(page)).toEqual({ wpm: 56, accuracy: 100, raw: 56, best: 56, length: 15 });
     await expectChart(page, presses);
     await expect(missed(page)).toHaveCount(0);
@@ -136,15 +129,12 @@ test.describe("the numbers, the chart and the missed keys", () => {
     words.forEach((word, i) => {
       const letters: { key: string; isWrong?: boolean }[] = [...word].map((key) => ({ key }));
       if (i % 4 === 1) {
-        // The first letter is wrong and stays wrong.
         letters[0] = { key: wrong, isWrong: true };
         miss(word[0]);
       } else if (i % 4 === 2) {
-        // The first letter is wrong and is corrected.
         letters.unshift({ key: wrong, isWrong: true }, { key: "Backspace" });
         miss(word[0]);
       } else if (i % 4 === 3) {
-        // An extra letter misses no key.
         letters.push({ key: wrong, isWrong: true });
       }
       if (i % 4 === 0 || i % 4 === 2) correct += word.length + 1;
@@ -193,7 +183,6 @@ test.describe("the numbers, the chart and the missed keys", () => {
     await page.keyboard.insertText(`${(await shownText(page)).slice(0, -1)}${wrong} `);
     await expectFinished(page);
     expect(await results(page)).toMatchObject({ wpm: 0, raw: 0, length: 0 });
-    // One flat line, and the crosses at its start.
     await expect(page.locator(".line")).toHaveAttribute("d", "M0 100H100");
     for (const cross of await page.locator(".plot .cross").all()) {
       await expect(cross).toHaveAttribute("x", "0%");
@@ -226,7 +215,6 @@ test.describe("the numbers, the chart and the missed keys", () => {
   });
 
   test("punctuation has a readable name", async ({ page }) => {
-    // Each of these choices starts with another text. At least one has a comma that is reached in time.
     for (let i = 0; i < 20; i++) {
       const comma = (await shownText(page)).indexOf(",");
       if (comma > 0 && comma < 90) {
@@ -242,7 +230,6 @@ test.describe("the numbers, the chart and the missed keys", () => {
   });
 });
 
-/** The approved lines. {n} is any number and {key} any key. */
 const verdicts: Record<string, string[]> = {
   "hardly typed": [
     "The judge looked down, looked up, and it was over.",
@@ -296,10 +283,8 @@ const verdicts: Record<string, string[]> = {
   ],
 };
 
-/** Every line of the judge, with the longest numbers and key name. */
 const longestLines = Object.values(verdicts).flat().map((line) => line.replaceAll("{n}", "188").replace("{key}", "exclamation mark"));
 
-/** Puts the longest content there can be into the results of a run with a mistake, except the verdict. */
 const showLongest = (page: Page) =>
   page.evaluate(() => {
     document.querySelectorAll(".stat").forEach((stat, i) => {
@@ -309,7 +294,6 @@ const showLongest = (page: Page) =>
     document.querySelector(".chart p")!.textContent = "Raw speed, up to 1888 WPM";
   });
 
-/** Finishes a run with a mistake, so that every part of the results shows. */
 async function finishWithMistake(page: Page) {
   await page.keyboard.type(wrong + (await shownText(page)).slice(1, 30));
   await page.clock.runFor(15_000);
@@ -318,7 +302,6 @@ async function finishWithMistake(page: Page) {
 }
 
 test.describe("the verdict", () => {
-  /** The start of the text, with extra letters after some of its words. They miss no key. */
   const withExtras = (text: string, extras: number) =>
     text.split(" ").map((word, i) => (i < extras ? word + wrong : word)).join(" ");
 
@@ -342,7 +325,6 @@ test.describe("the verdict", () => {
     "anything else": (page, text) => typeOver(page, text.slice(0, 75), 15),
   };
 
-  // With each of these, every random choice is made with that number, and the judge picks another line.
   for (const [at, number] of [0, 0.2, 0.5].entries()) {
     test(`line ${at + 1} of every case can be seen, and its numbers are real`, async ({ page }) => {
       await fixTexts(page, number);
@@ -402,7 +384,6 @@ test.describe("the best", () => {
       await finishRun(page, letters);
       await expect(page.locator(".best"), "not in the header too").toHaveCount(0);
     };
-    // The first run just becomes the best.
     await finishWith(50);
     await expect(bestStat(page)).toHaveText("40 best");
     for (const [letters, shown] of [[50, "40 best"], [45, "40 best"], [55, "44 New best"], [50, "44 best"]] as const) {
@@ -432,7 +413,6 @@ test.describe("the first 0.8 seconds", () => {
   const ignored = ["a", "Space", "Enter", "Tab", "Shift+Tab", "Backspace", "PageDown", "ArrowDown", "End"];
 
   test("ignore every key, and then Enter starts a new run", async ({ page }) => {
-    // Low enough to scroll, if a key could do that.
     await page.setViewportSize({ width: 960, height: 330 });
     await openTyping(page);
     const text = await shownText(page);
@@ -469,7 +449,6 @@ test.describe("the first 0.8 seconds", () => {
     await expect(againButton(page)).toBeFocused();
     expect((await wholePage(page)) === before, "the page is unchanged").toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    // The next press counts.
     await page.keyboard.press("Space");
     await expect(field(page)).toBeFocused();
   });
@@ -606,7 +585,6 @@ test.describe("the focus", () => {
     await expect(outside).toBeFocused();
     expect(await page.evaluate(() => document.activeElement!.tagName)).toBe("BUTTON");
 
-    // It is on Appeal when they come back into the game.
     await page.locator("iframe").focus();
     await expect(game.getByRole("button", { name: "Appeal: try again" })).toBeFocused();
   });
@@ -617,7 +595,6 @@ test.describe("the options", () => {
     await openTyping(page);
     await finishRun(page);
     const before = await wholePage(page);
-    // The one that is chosen already changes nothing.
     await option(page, "Office").click();
     expect(await wholePage(page)).toBe(before);
 
@@ -645,7 +622,6 @@ test.describe("the options", () => {
 });
 
 test.describe("Copy result", () => {
-  /** The line that the results on the screen should give. */
   async function expectedLine(page: Page, run: string) {
     const { wpm, accuracy } = await results(page);
     return `Typing test (${run}): ${wpm} WPM, ${accuracy}% accuracy. "${await verdict(page).textContent()}"`;
@@ -671,7 +647,6 @@ test.describe("Copy result", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await expectedLine(page, "60s, Picky"));
   });
 
-  // In some of these, the message is next to the button, and in others it has its own row.
   for (const [width, height] of [[350, 500], [560, 560], [874, 402]]) {
     test(`says so on the screen at ${width}x${height}, also after it failed`, async ({ page }) => {
       await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.resolve()));
@@ -736,20 +711,16 @@ test.describe("Copy result", () => {
         return { scrollWidth, scrollHeight };
       });
       expect(scrollWidth).toBe(width);
-      // On a smaller phone, the page scrolls to the line.
       if (height !== 640) {
         expect(scrollHeight).toBe(height);
         expect(await places()).toEqual(before);
       }
 
-      // The line is ready again if copying fails a second time.
       await copyButton(page).click();
       await expect(line).toBeFocused();
       expect(await page.evaluate(() => getSelection()!.toString())).toBe(await line.inputValue());
 
-      // Also within the first 0.8 seconds.
       await page.keyboard.press("Control+c");
-      // Gives the page the real clipboard of the browser again.
       await page.evaluate((isMissing) => {
         if (isMissing) Reflect.deleteProperty(navigator, "clipboard");
         else Reflect.deleteProperty(navigator.clipboard, "writeText");
@@ -757,7 +728,6 @@ test.describe("Copy result", () => {
       const copied = () => page.evaluate(() => navigator.clipboard.readText());
       expect(await copied()).toBe(await expectedLine(page, "15s, Office"));
 
-      // Once copying works, the message takes the place of the line.
       await page.evaluate(() => navigator.clipboard.writeText("something else"));
       await copyButton(page).click();
       await expect(page.getByText("Copied.")).toBeVisible();
@@ -768,7 +738,6 @@ test.describe("Copy result", () => {
 });
 
 test.describe("the line to copy after a run with mistakes", () => {
-  /** Shows each verdict in turn, and tells where everything is. */
   const placesWith = (page: Page, lines: string[]) =>
     page.evaluate(
       (lines) =>
@@ -783,7 +752,6 @@ test.describe("the line to copy after a run with mistakes", () => {
       lines,
     );
 
-  /** Opens the results with the longest content there can be, and a clipboard that is blocked. */
   async function openLongest(page: Page, width: number, height: number) {
     await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
     await page.setViewportSize({ width, height });
@@ -792,7 +760,6 @@ test.describe("the line to copy after a run with mistakes", () => {
     await finishWithMistake(page);
     await showLongest(page);
     const before = await placesWith(page, longestLines);
-    // The page can only jump when the results are at their highest.
     const lowest = ({ places }: (typeof before)[number]) => places.at(-1)!.y;
     const highest = before.reduce((a, b) => (lowest(b) > lowest(a) ? b : a));
     await placesWith(page, [highest.line]);
@@ -811,7 +778,6 @@ test.describe("the line to copy after a run with mistakes", () => {
     });
   }
 
-  /** How much of the focus ring is above or below the window. */
   const cutOff = (place: Locator) =>
     place.evaluate((el) => {
       const { outlineWidth, outlineOffset } = getComputedStyle(el);
@@ -846,7 +812,6 @@ test.describe("for screen readers", () => {
   test("the verdict and the main numbers are told once, and are on the page once", async ({ page }) => {
     await openTyping(page);
     await expect(summary(page)).toHaveText("");
-    // Counts how often the content of the region changes. It must be there before.
     await summary(page).evaluate((region) => {
       region.id = "region";
       new MutationObserver(() => (region.dataset.told = String(Number(region.dataset.told ?? 0) + 1))).observe(region, {
@@ -908,7 +873,6 @@ test.describe("the chart", () => {
   test("shows all four ends of a cross next to the line", async ({ page }) => {
     await openTyping(page);
     const text = await shownText(page);
-    // Not in place of a space, or every letter after it would be a mistake too.
     const place = text.slice(35).search(/\S/) + 35;
     await typeOver(page, text.slice(0, place) + wrong + text.slice(place + 1, 75), 15);
     await page.clock.runFor(1000);
@@ -931,7 +895,6 @@ test.describe("the chart", () => {
     const cross = page.locator(".plot .cross path");
     await expect(line).toHaveCSS("stroke", lime);
     await expect(line).toHaveCSS("fill", "none");
-    // Its shape, and not only its colour, is different.
     await expect(cross).toHaveAttribute("d", "M-4-4 4 4M-4 4 4-4");
 
     for (const colorScheme of ["light", "dark"] as const) {
@@ -948,14 +911,12 @@ test.describe("the layout", () => {
 
   for (const [width, height] of [
     ...[[360, 640], [390, 844], [402, 874], [560, 800], [639, 700], [640, 536], [768, 900], [960, 536], [1080, 700], [1440, 900], [2560, 1440]],
-    // Lower than the page, and a phone on its side.
     ...[[360, 400], [874, 402], [960, 330]],
   ]) {
     test(`at ${width}x${height}, the heading and the options stay in place, and nothing is cut off`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openTyping(page);
       await page.evaluate(() => document.fonts.ready);
-      // In a low window, the heading and the options are out of sight while the text has the focus.
       const isLow = height < (width < 640 ? 521 : 479);
       if (isLow) await clickOutside(page);
       const fixed = [page.locator("h1"), ...(await page.locator(".choices").all())];
@@ -972,7 +933,6 @@ test.describe("the layout", () => {
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       if (width >= 640) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(heightBefore);
 
-      // The longest content there can be. Every line of the judge must fit.
       await showLongest(page);
       const problems = await page.evaluate((lines) => {
         const problems: string[] = [];
@@ -1095,7 +1055,6 @@ test.describe("in real time", () => {
       }).observe(document.body, { subtree: true, childList: true });
     });
     const sinceShown = () => page.evaluate(() => performance.now() - Number(document.documentElement.dataset.shownAt ?? NaN));
-    // Types on, with the keys that could press a button or move the focus, until shortly before the pause is over.
     const typing = ["e", "Space", "a", "s", "Backspace"];
     const after = ["Space", "Enter", "Tab", "e"];
     for (let i = 0; !((await sinceShown()) > 600); i++) {

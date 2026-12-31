@@ -33,10 +33,8 @@ const message = (page: Page) => page.locator("footer p");
 const focusHint = (page: Page) => page.getByText("Click here to type.");
 const best = (page: Page) => page.locator(".best");
 
-/** What the visitor typed so far, as the game sees it. */
 const typedText = (page: Page) => field(page).inputValue();
 
-/** Types the start of the text correctly, and returns it. */
 async function typeStart(page: Page, length: number) {
   const start = (await shownText(page)).slice(0, length);
   await page.keyboard.type(start);
@@ -52,10 +50,6 @@ async function expectCancelled(page: Page, before: string) {
   expect(await saved(page, "bests")).toBeNull();
 }
 
-/**
- * How far the cursor is from the letter to type next, and which of the three rows it is in.
- * The place in the text comes from the field, so it does not depend on how the game draws it.
- */
 const cursorPlace = (page: Page) =>
   page.evaluate(() => {
     const typed = document.querySelector<HTMLInputElement>("input[type=text]")!.value.split(" ");
@@ -72,7 +66,6 @@ const cursorPlace = (page: Page) =>
     };
   });
 
-/** The cursor may be a pixel or two off, because it stands between two letters. */
 async function expectCursorOnLetter(page: Page, row?: number) {
   await expect
     .poll(async () => {
@@ -85,7 +78,6 @@ async function expectCursorOnLetter(page: Page, row?: number) {
 
 test.describe("the first screen", () => {
   test("is ready to type, with the default options", async ({ page }) => {
-    // The game once kept its best here. It was measured with other rules.
     await page.addInitScript(() => sessionStorage.setItem("typingTestPersonalBest", "250"));
     await openTyping(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Typing test");
@@ -100,7 +92,6 @@ test.describe("the first screen", () => {
     await expect(page.locator(".cursor")).toHaveCSS("animation-name", "blink");
     await expectCursorOnLetter(page, 0);
 
-    // Nothing needs a click first.
     await typeStart(page, 1);
     await expect(typingLetters(page).first()).toHaveClass("right");
     await expect(message(page)).toHaveText("");
@@ -166,7 +157,6 @@ test.describe("the look", () => {
 
   test("all text has enough contrast, also in the faded options, and nothing is blue or green", async ({ page }) => {
     await openTyping(page);
-    /** Finds the text with too little contrast, and every blue or green colour, except for the lime. */
     const problems = () =>
       page.evaluate((lime) => {
         type Colour = [number, number, number, number];
@@ -197,7 +187,6 @@ test.describe("the look", () => {
           }
           const text = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim());
           if (!text || el.tagName === "LEGEND") continue;
-          // The options fade as a whole, with the text and the box around it.
           const opacity = Number(getComputedStyle(el.closest(".options") ?? el).opacity);
           const fade = (colour: Colour) => over(colour, black, opacity);
           const input = el.previousElementSibling?.matches("input") ? el.previousElementSibling : null;
@@ -287,10 +276,8 @@ test.describe("the layout", () => {
     await page.keyboard.press("Shift+Tab");
     await page.clock.runFor(12_000);
     await expectFinished(page);
-    // The results have their own tests in 03f.
     await againButton(page).click();
     await expectSame("after the results", places.slice(0, -1));
-    // There is a best run to race now, and Restart makes room for the switch next to it.
     first = await layout();
     await typeStart(page, 1);
     await clickOutside(page);
@@ -298,7 +285,6 @@ test.describe("the layout", () => {
     await expectSame("cancelled");
   });
 
-  // Each run has other texts, and together they have all of these.
   const hardWords = {
     Plain: ["tomorrow", "together", "evening", "another"],
     Office: ["improvements,", "description,", "committee.", "connection.", "dashboard."],
@@ -397,7 +383,6 @@ test.describe("the layout", () => {
     expect(await place(), "nothing moves").toEqual(before);
   });
 
-  // A visitor can add any letters to a word, so these tests do not depend on the text that was picked.
   test("a row never ends inside a word", async ({ page }) => {
     await page.goto(typingUrl);
     const [first, second] = (await shownText(page)).split(" ");
@@ -405,7 +390,6 @@ test.describe("the layout", () => {
     await page.keyboard.type(`${first} ${word}`);
     await expect(typingWords(page).nth(1)).toHaveText(word);
 
-    // Makes the text narrower in small steps, until the word no longer fits after the first one.
     const seen = await page.locator(".text").evaluate((text) => {
       const [first, word] = [...text.querySelectorAll(".word")].map((word) => [...word.children]);
       const top = (letter: Element) => letter.getBoundingClientRect().top;
@@ -446,7 +430,6 @@ test.describe("the layout", () => {
 });
 
 test.describe("the cursor", () => {
-  /** How many letters and spaces come before the row with this number, counted from 0. */
   const lettersBefore = (page: Page, row: number) =>
     page.evaluate((row) => {
       const words = [...document.querySelectorAll(".word")];
@@ -461,7 +444,6 @@ test.describe("the cursor", () => {
     await page.evaluate(() => document.fonts.ready);
     const text = await shownText(page);
     let typed = 0;
-    /** Types up to the first letter of the row with this number, counted from 0. */
     const typeToRow = async (row: number) => {
       const letters = await lettersBefore(page, row);
       await page.keyboard.type(text.slice(typed, letters - 1));
@@ -473,7 +455,6 @@ test.describe("the cursor", () => {
     await expectCursorOnLetter(page, 0);
     for (const row of [1, 2, 3]) await typeToRow(row);
 
-    // An extra letter in the word before, and then all the way back over the start of the row.
     await page.keyboard.type(`${wrong} `);
     await page.keyboard.press("Backspace");
     await expectCursorOnLetter(page, 1);
@@ -486,7 +467,6 @@ test.describe("the cursor", () => {
     await fixTexts(page);
     await openTyping(page);
     const words = (await shownText(page)).split(" ");
-    // Every word is wrong, so Backspace can go back over all of them.
     const letters = words.slice(0, 25).map((word) => word.slice(0, -1) + wrong).join(" ");
     await page.keyboard.type(letters);
     await expectCursorOnLetter(page, 1);
@@ -548,7 +528,6 @@ test.describe("the cursor", () => {
       await fixTexts(page);
       await page.goto(typingUrl);
       await page.evaluate(() => document.fonts.ready);
-      // Every word is wrong, so Backspace can go back over all of them.
       const text = (await shownText(page)).replace(/\S(?= )/g, wrong);
       const start = await lettersBefore(page, 1);
       const end = (await lettersBefore(page, 3)) + 3;
@@ -556,7 +535,6 @@ test.describe("the cursor", () => {
       await expectCursorOnLetter(page, 1);
       await stillness(page);
 
-      /** Watches every frame until the rows stand still again. */
       const watch = async (type: () => Promise<void>) => {
         const frames = await page.evaluateHandle(() => {
           const frames: { cursor: number; text: number }[] = [];
@@ -575,12 +553,10 @@ test.describe("the cursor", () => {
         await type();
         await stillness(page);
         const seen = await frames.jsonValue();
-        // Two rows, and several frames of each slide.
         expect(new Set(seen.map(({ text }) => text)).size, "the rows slide").toBeGreaterThan(8);
         const distances = seen.map(({ cursor }) => Math.abs(cursor));
         expect(Math.max(...distances), "pixels from the middle line").toBeLessThanOrEqual(1);
       };
-      // Quickly, so that the next letters come during a slide.
       await watch(() => page.keyboard.type(text.slice(start, end), { delay: 25 }));
       await expectCursorOnLetter(page, 1);
       await watch(async () => {
@@ -604,7 +580,6 @@ test.describe("the cursor", () => {
       await expect(page.locator(selector)).toHaveCSS("transition-duration", "0s");
     }
     await typeStart(page, 100);
-    // At once, without waiting.
     expect(await cursorPlace(page)).toMatchObject({ row: 1 });
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
@@ -618,7 +593,6 @@ test.describe("the clock", () => {
     await page.clock.runFor(999);
     expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
     await page.clock.runFor(1);
-    // 10 letters and spaces are two words, but the last word may be half typed. It is right so far.
     await expect.poll(() => numbers(page)).toEqual({ time: 14, wpm: 120, accuracy: undefined });
     await page.keyboard.type(text.slice(10, 20));
     await page.clock.runFor(999);
@@ -658,7 +632,6 @@ test.describe("the clock", () => {
     const passed = Date.now() - start;
     expect(passed).toBeGreaterThan(14_900);
     expect(passed).toBeLessThan(16_000);
-    // 60 letters and spaces in a quarter of a minute. A half-typed last word counts.
     expect(await results(page)).toEqual({ wpm: 48, accuracy: 100, raw: 48, best: 48, length: 15 });
   });
 });
@@ -728,7 +701,6 @@ test.describe("leaving", () => {
     await expect(message(page)).toHaveText(startHint);
     await page.keyboard.type(text.slice(0, 3));
     expect(await typedText(page)).toBe("");
-    // The words themselves can be clicked too.
     const { x, y, width, height } = (await focusHint(page).boundingBox())!;
     await page.mouse.click(x + width / 2, y + height / 2);
     await expect(focusHint(page)).toBeHidden();
@@ -750,7 +722,6 @@ test.describe("leaving", () => {
     await field(page).click();
     await expect(focusHint(page)).toBeHidden();
     await expect(message(page)).toHaveText(cancelNote);
-    // A space does not start the run.
     await page.keyboard.press("Space");
     await expect(message(page)).toHaveText(cancelNote);
     await typeStart(page, 1);
@@ -846,7 +817,6 @@ test.describe("leaving", () => {
     await passTheEnd(page);
     await page.keyboard.type(text[25]);
     await expectFinished(page);
-    // With one more letter, the raw speed would be 21.
     expect(await results(page)).toMatchObject({ wpm: 20, accuracy: 100, raw: 20 });
   });
 
@@ -878,13 +848,11 @@ test.describe("Restart", () => {
     expect(await shownText(page)).not.toBe(before);
     expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
     expect(await saved(page, "bests")).toBeNull();
-    // The old clock does not run on.
     await page.clock.runFor(20_000);
     expect(await numbers(page)).toEqual({ time: 15, wpm: undefined, accuracy: undefined });
     await typeStart(page, 5);
   });
 
-  // With the same random number every time, the same text would come again if nothing prevented it.
   test("no way to a new text ever gives the same start again", async ({ page }) => {
     await fixTexts(page, 0.5);
     await openTyping(page);
@@ -913,7 +881,6 @@ test.describe("keys and text that must not break the run", () => {
   let next: string;
   test.beforeEach(async ({ page }) => {
     await openTyping(page);
-    // Stops in the middle of a word, so that Backspace can take back the next letter.
     const text = await shownText(page);
     const words = text.split(" ");
     const at = words.findIndex((word, i) => i > 4 && word.length > 3);
@@ -921,7 +888,6 @@ test.describe("keys and text that must not break the run", () => {
     next = text[start.length];
   });
 
-  /** Nothing changed, and the next letter goes where it should. */
   async function expectUntouched(page: Page, what: string) {
     expect(await typedText(page), what).toBe(start);
     await expectCursorOnLetter(page);
@@ -950,7 +916,6 @@ test.describe("keys and text that must not break the run", () => {
   test("text that arrives without a key press goes to the end", async ({ page }) => {
     for (const key of ["Home", "Control+a", "Shift+ArrowLeft"]) {
       await page.keyboard.press(key);
-      // Without the wait, the text really replaces the selection. The next test is about that.
       await expect
         .poll(() => field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]))
         .toEqual([start.length, start.length]);
@@ -995,13 +960,11 @@ test.describe("keys and text that must not break the run", () => {
       expect(await typedText(page)).toBe(base + word);
       await page.keyboard.press("Control+Backspace");
       expect(await typedText(page), word).toBe(base);
-      // After the space, it is the word before.
       await page.keyboard.type(`${word} `);
       await page.keyboard.press("Control+Backspace");
       expect(await typedText(page), `${word} and a space`).toBe(base);
       await expectCursorOnLetter(page);
     }
-    // The word before is correct, so it stays.
     await page.keyboard.press("Control+Backspace");
     expect(await typedText(page)).toBe(base);
   });
@@ -1013,7 +976,6 @@ test.describe("keys and text that must not break the run", () => {
       await page.keyboard.press(keys);
       await expectUntouched(page, keys);
     }
-    // The same keys do paste into another field, so this test would notice.
     await addField(page);
     for (const keys of ["Control+v", "Shift+Insert", "Control+Shift+V"]) {
       await page.locator("#other").fill("");
@@ -1024,7 +986,6 @@ test.describe("keys and text that must not break the run", () => {
 
   test("dropping text is blocked", async ({ page }) => {
     await addField(page);
-    /** Drags the selected text of the other field to the target. */
     const drag = async (to: { x: number; y: number }) => {
       await page.locator("#other").fill("dragged");
       await page.locator("#other").selectText();
@@ -1038,16 +999,13 @@ test.describe("keys and text that must not break the run", () => {
       const { x, y, width, height } = (await page.locator(selector).boundingBox())!;
       return { x: x + width / 2, y: y + height / 2 };
     };
-    // Selecting text elsewhere is leaving, so this is about the text before a run.
     await drag(await middle(".box"));
     expect(await typedText(page)).toBe("");
     await expect(message(page)).toHaveText(cancelNote);
-    // The same movement does drop it into another field, so this test would notice.
     await drag(await middle("#target"));
     await expect(page.locator("#target")).toHaveValue("dragged");
   });
 
-  /** Two ordinary fields over the top of the page. */
   const addField = (page: Page) =>
     page.evaluate(() => {
       for (const id of ["other", "target"]) {
@@ -1075,7 +1033,6 @@ test("a small warning shows while Caps Lock is on", async ({ page }) => {
   await expect(warning).toBeVisible();
   await turnCapsLock(page, false);
   await expect(warning).toBeHidden();
-  // A key press without Caps Lock takes it away too, if it was turned off somewhere else.
   await turnCapsLock(page, true);
   await expect(warning).toBeVisible();
   await typeStart(page, 1);
@@ -1083,7 +1040,6 @@ test("a small warning shows while Caps Lock is on", async ({ page }) => {
 });
 
 test.describe("saved bests", () => {
-  /** Finishes a run with this many correct letters. In 15 seconds, 5 letters are 4 WPM. */
   async function finishRun(page: Page, letters: number) {
     await typeStart(page, letters);
     await page.clock.runFor(15_000);
@@ -1100,7 +1056,6 @@ test.describe("saved bests", () => {
     expect((await results(page)).best).toBe(20);
     await option(page, "Office").click();
     await expect(best(page)).toHaveText("Best: 40 WPM");
-    // A slower run does not replace it.
     await finishRun(page, 20);
     expect(await results(page)).toMatchObject({ wpm: 16, best: 40 });
     expect(await saved(page, "bests")).toEqual({ "15-office": 40, "15-plain": 20 });
@@ -1224,14 +1179,12 @@ test.describe("the work for the browser", () => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.evaluate(() => {
-      // The browser measures the time from a key press until the screen shows what it did.
       const times: number[] = [];
       Object.assign(window, { times });
       new PerformanceObserver((list) => {
         for (const { name, duration } of list.getEntries()) if (name === "keydown") times.push(duration);
       }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
     });
-    // Several rows, with mistakes and corrections.
     for (let i = 0; i < 120; i++) {
       await page.keyboard.press(i % 10 === 9 ? wrong : text[i]);
       if (i % 10 === 9) {
@@ -1244,7 +1197,6 @@ test.describe("the work for the browser", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { times: number[] }).times.length)).toBeGreaterThan(10);
     const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
     times.sort((a, b) => a - b);
-    // Any other program can hold up a single frame, so this leaves out the slowest one in twenty.
     expect(times[Math.floor(times.length * 0.95)], `all times: ${times}`).toBeLessThanOrEqual(50);
   });
 });

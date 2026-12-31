@@ -12,7 +12,6 @@ const places = (page: Page) =>
 
 type Place = { x: number; y: number };
 
-/** How far each logo is from where it was, in pixels. */
 const distances = (before: Place[], after: Place[]) =>
   after.map(({ x, y }, index) => Math.hypot(x - before[index].x, y - before[index].y));
 
@@ -33,14 +32,12 @@ test("a longer page moves no logo, and all rest again after the width changes", 
   await page.setViewportSize({ width: 1439, height: 900 });
   await settled(page);
   await page.clock.runFor(16_000);
-  // One that only just held on may slip, and take another with it.
   const moved = distances(before, await places(page)).filter((pixels) => pixels > 40);
   expect(moved.length, "logos that fell when the window became 1px narrower").toBeLessThan(3);
 
   await scrollPage(page, 0);
   await page.clock.runFor(3000);
   await fall(page);
-  // First in the middle of that fall, then at rest: the heading moves up and down by hundreds of pixels.
   for (const width of [1100, 768, 1440, 768, 1440, 390, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
@@ -53,7 +50,6 @@ test("a longer page moves no logo, and all rest again after the width changes", 
 
 test("a logo that is pulled hard, out of the window and through the others, stays on the page and comes to rest", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 1100 });
-  // At the top, where nothing is in the way.
   await page.clock.runFor(3000);
   const [home] = await places(page);
   await page.mouse.move(home.x, home.y);
@@ -81,7 +77,6 @@ test("a logo that is pulled hard, out of the window and through the others, stay
   };
   for (const point of [[-3000, 500], [4000, 500], [700, 4000], [0, 0]] as const) await pullTo([...point]);
 
-  // Down into the gap between two tiles, which is narrower than the logo. It used to stick there in about 1 of 8 tries.
   await fall(page);
   const left = (await page.locator("[data-swings=small]").nth(2).boundingBox())!;
   const right = (await page.locator("[data-swings=small]").nth(3).boundingBox())!;
@@ -98,7 +93,6 @@ test("a logo that the bottom of the screen stops in front of a headline does not
     await page.clock.runFor(6500);
     const before = await places(page);
     await page.clock.runFor(1000);
-    // One that tips over an edge can still creep a little.
     expect(furthest(before, await places(page)), `fall ${fall}`).toBeLessThan(40);
   }
 });
@@ -110,7 +104,6 @@ test.describe("on a touch screen", () => {
     await page.goto("/");
     await expect(page.locator(falling)).toHaveCount(6);
     const [{ x, y }] = await places(page);
-    // Grabbing a logo stops the browser's own answer to the press.
     await page.evaluate(() =>
       addEventListener("pointerdown", (event) => (document.body.dataset.grabbed = String(event.defaultPrevented))),
     );

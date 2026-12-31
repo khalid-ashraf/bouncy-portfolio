@@ -1,12 +1,9 @@
-// Ways to test the falling logos. Their fall is random, so these check limits, not exact places.
 import { expect, type Page } from "@playwright/test";
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
 
-/** The six copies that fall. The originals stay in the hero. */
 export const falling = ".logo-layer [data-logo]";
 
-/** Opens the page with a stopped clock, on which the logos float at the top. */
 export async function openStopped(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await page.clock.install();
@@ -15,7 +12,6 @@ export async function openStopped(page: Page, size: { width: number; height: num
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
-/** Scrolls there at once, and waits until the page has heard of it. Also with a stopped clock. */
 export const scrollPage = (page: Page, top: number) =>
   page.evaluate(async (top) => {
     const before = scrollY;
@@ -25,7 +21,6 @@ export const scrollPage = (page: Page, top: number) =>
     return scrollY;
   }, top);
 
-/** Scrolls down in steps of 80px, about as fast as a reader, until the story heading is on screen. */
 export async function scrollToStory(page: Page, pause: () => Promise<unknown> = () => wait(50)) {
   const seen = () =>
     page.evaluate(() => document.querySelector("[data-landing]")!.getBoundingClientRect().bottom <= innerHeight);
@@ -36,10 +31,6 @@ export async function scrollToStory(page: Page, pause: () => Promise<unknown> = 
   }
 }
 
-/**
- * Waits until the page has asked for no frame for a second. The physics stops after 15 seconds at
- * the latest, but nearly always within 8. Call `countFrames` before opening the page.
- */
 export async function atRest(page: Page) {
   const count = () => page.evaluate(() => document.documentElement.dataset.frames);
   let before = await count();
@@ -55,11 +46,6 @@ export async function atRest(page: Page) {
   throw new Error("The logos still move after 16 seconds.");
 }
 
-/**
- * The resting check of "Testing the logos" in one list of problems. A logo rests on what its lower
- * half touches, and on another logo only if that one rests too. It must not cover the story heading,
- * because it would stay there.
- */
 export const restingProblems = (page: Page) =>
   page.evaluate((falling) => {
     interface Box {
@@ -71,7 +57,6 @@ export const restingProblems = (page: Page) =>
       radius: number;
       angle: number;
     }
-    /** How far a point is outside a box with round corners, or inside it if negative. */
     const distance = (px: number, py: number, { x, y, width, height, radius, angle }: Box) => {
       const [dx, dy] = [px - x, py - y];
       const across = Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle)) - width / 2 + radius;
@@ -130,17 +115,14 @@ export const restingProblems = (page: Page) =>
     ];
 
     const logos = all(falling).map((el) => {
-      // It turns around its centre, so the turn does not change where the transform puts that.
       const { a, b, e, f } = new DOMMatrix(getComputedStyle(el).transform);
       const { offsetWidth: width, offsetHeight: height } = el;
       const angle = Math.atan2(b, a);
       return { name: el.dataset.logo!, x: e + width / 2, y: f + height / 2, width, height, radius: width / 4, angle };
     });
-    /** Between the lower half of the logo's edge and the thing. Negative if they overlap. */
     const gap = (logo: Box, support: Box) => {
       let nearest = Infinity;
       for (let turn = 0; turn <= 180; turn += 1) {
-        // From the centre to the logo's edge, in every direction of its lower half.
         const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
         let [near, far] = [0, logo.width];
         for (let tries = 0; tries < 14; tries++) {
@@ -152,7 +134,6 @@ export const restingProblems = (page: Page) =>
       }
       return nearest;
     };
-    // Deeper than `overlap`, it hangs in front of the thing instead of lying on it.
     const touches = (logo: Box, support: Box, overlap = 4) => {
       const pixels = gap(logo, support);
       return pixels < 3 && pixels > -overlap;
@@ -161,7 +142,6 @@ export const restingProblems = (page: Page) =>
     for (let found = -1; found !== resting.size; ) {
       found = resting.size;
       for (const logo of logos) {
-        // Logos never fall through each other, but a heavy one presses into the one below.
         if ([...resting].some((other) => other !== logo && touches(logo, other, 12))) resting.add(logo);
       }
     }

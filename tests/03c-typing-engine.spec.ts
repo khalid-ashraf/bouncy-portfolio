@@ -17,7 +17,6 @@ import {
   wrong,
 } from "./typing";
 
-// The expected numbers are worked out here from the scoring rules, not read from the game's code.
 test.describe("the numbers on screen", () => {
   test.beforeEach(async ({ page }) => {
     await openTyping(page);
@@ -30,14 +29,11 @@ test.describe("the numbers on screen", () => {
     let presses = 0;
     for (let i = 0; i < 40; i += 4) {
       const [first, second, third, fourth] = words.slice(i, i + 4);
-      // One mistake, taken back. The word counts.
       await page.keyboard.type(first.slice(0, -1) + wrong);
       await page.keyboard.press("Backspace");
       await page.keyboard.type(`${first.at(-1)} `);
-      // Two mistakes. The word is lost, but the ones after it are not.
       await page.keyboard.type(`${second}${wrong}${wrong} `);
       await page.keyboard.type(`${third} `);
-      // The space comes too early, which is a mistake.
       await page.keyboard.type(`${fourth.slice(0, -1)} `);
       correct += first.length + third.length + 2;
       presses += first.length + 2 + second.length + 3 + third.length + 1 + fourth.length;
@@ -90,7 +86,6 @@ test("each type starts with at least three different texts in ten restarts, and 
   ]) {
     await page.goto(url);
     await option(page, name).click();
-    /** The start of the first text, and of the one after each restart. */
     const starts: string[] = [];
     for (let i = 0; i <= 10; i++) {
       const text = await shownText(page);
@@ -106,12 +101,10 @@ test("each type starts with at least three different texts in ten restarts, and 
 test("after a restart at 360px wide, the new text starts on the screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 400 });
   await page.goto(url);
-  // On a slow computer, the game may take the focus only after the first click, and hide the options.
   await expect(field(page)).toBeFocused();
   const restart = restartButton(page);
   const restarts = {
     mouse: async () => {
-      // Without the focus, everything shows, and Restart is further down.
       await clickOutside(page);
       await restart.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

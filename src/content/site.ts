@@ -1,5 +1,3 @@
-// All copy, links and facts on the site. Components read from here and add only layout.
-
 export interface Link {
   label: string;
   href: string;
@@ -18,7 +16,6 @@ export interface StoryStep {
   text: string;
 }
 
-/** One place the change goes through, with what happens there. */
 export interface StoryStop {
   lane: string;
   steps: StoryStep[];
@@ -28,7 +25,6 @@ export interface Project {
   id: "dino" | "typing" | "portfolio-3d";
   name: string;
   line: string;
-  /** Address of the playable build. */
   demo?: string;
 }
 
@@ -64,8 +60,6 @@ export const nav: { brand: string; links: Link[] } = {
   ],
 };
 
-// Headings that break in fixed places are lists of lines.
-
 export const hero: { heading: string[]; intro: string; buttons: Link[] } = {
   heading: ["I build interfaces.", "Some of them", "bounce."],
   intro,
@@ -90,7 +84,6 @@ export const stack: { heading: string[]; tiles: Tile[]; button: string } = {
 
 export const story: { heading: string[]; prompt: string; stops: StoryStop[] } = {
   heading: ["How a small", "change ships."],
-  /** Typed on the first stop, before its steps. */
   prompt: "Just a small button change. Should take five minutes.",
   stops: [
     {

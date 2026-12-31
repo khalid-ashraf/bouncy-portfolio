@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** What the real projects build to, cut down to the parts that build:demos patches. */
 export const standIns = {
   dino: {
     css:
@@ -28,7 +27,6 @@ export const standIns = {
   },
 };
 
-// Stands in for Vite: writes the "built" files to the folder given as --outDir.
 const fakeVite = `
   const { mkdirSync, writeFileSync } = require("node:fs");
   const { css, js, html } = require("../built.json");
@@ -41,7 +39,6 @@ const fakeVite = `
 
 type Built = Partial<typeof standIns.typing>;
 
-/** Runs a copy of build:demos next to the stand-ins. `dino` and `typing` replace some of their files. */
 export function buildStandIns(
   dir: string,
   { dino, typing, remove }: { dino?: Built; typing?: Built; remove?: string } = {},
@@ -59,7 +56,6 @@ export function buildStandIns(
     write(`${vite}/built.json`, JSON.stringify(files));
     write(`${vite}/bin/vite.js`, fakeVite);
   }
-  // The script and what it reads from the site.
   const fonts = ["inter", "bricolage-grotesque"].flatMap((name) =>
     ["index.css", `files/${name}-latin-wght-normal.woff2`].map(
       (file) => `node_modules/@fontsource-variable/${name}/${file}`,

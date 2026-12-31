@@ -7,7 +7,6 @@ test("every tile's name and caption is on one line, clear of the others", async 
   await page.goto("/");
   const texts = page.locator("li:has([data-swings='small']) [data-solid]");
   await expect(texts).toHaveCount(12);
-  // Also both sides of the breakpoints where the layout changes.
   for (const width of [...widths, 561, 900, 901, 1081]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);

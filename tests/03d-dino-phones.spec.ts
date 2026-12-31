@@ -14,14 +14,12 @@ const upright = { width: 360, height: 640 };
 const sideways = { width: 640, height: 360 };
 const desktop = { width: 960, height: 640 };
 const phone = { viewport: upright, hasTouch: true, isMobile: true };
-/** How much of the track the two views show. */
 const PHONE = 360;
 const WIDE = 600;
 
 const standing = { top: 82, bottom: 130 };
 const ducking = { top: 104, bottom: 130 };
 
-/** How much of the track is in view, from the line of the ground. */
 const shown = async (page: Page) =>
   (await lastFrame(page)).rects.find(({ y, w, h }) => y === 130 && h === 2 && w > 100)!.w;
 
@@ -31,20 +29,17 @@ const cactus = (kind: "cactusSmall" | "cactusLarge", size: number, x: number): O
 };
 const flyer = (y: number, x: number, frame = 0): Obstacle => ({ kind: "ptera", size: 1, x, y, w: 46, h: 40, frame });
 
-/** Makes these the only obstacles in a running game. */
 const place = (page: Page, ...obstacles: Obstacle[]) =>
   page.evaluate((obstacles) => {
     window.dinoGame.obstacles = obstacles.map((o) => ({ gap: 9999, speedOffset: 0, frameTimer: 0, ...o }));
   }, obstacles);
 
-/** Starts the game with a key and waits until the first jump is over. */
 async function start(page: Page) {
   await page.keyboard.press("Space");
   await page.clock.runFor(1000);
   expect(await dino(page)).toEqual(standing);
 }
 
-/** A real finger, so the browser itself decides whether the page scrolls. */
 async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number }[]) =>
@@ -63,7 +58,6 @@ async function finger(page: Page) {
   };
 }
 
-/** The bottom of the dino after each of the next frames. */
 async function path(page: Page, ms: number) {
   const bottoms: number[] = [];
   for (let passed = 0; passed < ms; passed += 16) {
@@ -81,14 +75,12 @@ for (const viewport of [upright, { width: 402, height: 874 }]) {
       await page.addInitScript(() => localStorage.setItem("dino-game:hi", "99999"));
       await openDino(page, url);
 
-      /** Checks the picture, and gives the top and bottom of the dino. */
       const check = async (state: string) => {
         const box = (await page.locator("canvas").boundingBox())!;
         const view = await shown(page);
         expect(box.width, state).toBe(viewport.width - 32);
         expect(box.width / box.height, "not stretched").toBeCloseTo(view / 150, 1);
         await expect(page.locator("canvas")).toBeInViewport({ ratio: 1 });
-        // Before, the same width showed 600 units, and everything had the same size in units.
         expect(600 / view, state).toBeGreaterThanOrEqual(1.6);
 
         const { rects, texts, letters } = await lastFrame(page);
@@ -106,7 +98,6 @@ for (const viewport of [upright, { width: 402, height: 874 }]) {
       await page.keyboard.down("ArrowDown");
       await page.clock.runFor(50);
       expect(await check("ducking")).toEqual(ducking);
-      // Still ducking when the game ends.
       await place(page, cactus("cactusLarge", 1, 100));
       await page.clock.runFor(1000);
       expect(await isOver(page)).toBe(true);
@@ -120,12 +111,10 @@ for (const viewport of [upright, { width: 402, height: 874 }]) {
   });
 }
 
-// The number stands for 80 pictures of the version before this view existed.
 for (const [name, viewport] of Object.entries({
   "at 960px": desktop,
   "at 1440px": { width: 1440, height: 900 },
   "on a phone held sideways": sideways,
-  // The game is narrower than 600px here, as on an upright phone.
   "on a small phone held sideways": { width: 568, height: 320 },
   "on a tablet held upright": { width: 768, height: 1024 },
 })) {
@@ -144,7 +133,6 @@ for (const [name, viewport] of Object.entries({
   });
 }
 
-/** What the automatic player meets in 40 seconds at one speed. */
 async function playAt(context: BrowserContext, viewport: typeof upright, speed: number) {
   const page = await context.newPage();
   await page.setViewportSize(viewport);
@@ -154,14 +142,12 @@ async function playAt(context: BrowserContext, viewport: typeof upright, speed: 
     const met = new Map<Obstacle, { name: string; appeared: number; arrival?: number }>();
     const look = () => {
       requestAnimationFrame(look);
-      // The game gets faster by itself.
       window.dinoGame.speed = speed;
       for (const obstacle of window.dinoGame.obstacles) {
         const { kind, size, x, y } = obstacle;
         const name = kind === "ptera" ? `flyer at ${y}` : `${kind} x${size}`;
         if (!met.has(obstacle)) met.set(obstacle, { name, appeared: performance.now() });
         const seen = met.get(obstacle)!;
-        // The front of the dino is at 67.
         if (x <= 67) seen.arrival ??= performance.now() - seen.appeared;
       }
       window.dinoMet = [...met.values()];
@@ -174,7 +160,6 @@ async function playAt(context: BrowserContext, viewport: typeof upright, speed: 
   expect(await isOver(page), `the game ended at speed ${speed}`).toBe(false);
 
   const met = (await page.evaluate(() => window.dinoMet)).filter(({ arrival }) => arrival);
-  // Flyers are a little faster or slower than the rest.
   const cacti = met.filter(({ name }) => name.startsWith("cactus"));
   return {
     names: [...new Set(met.map(({ name }) => name))].sort(),
@@ -188,7 +173,6 @@ const everything = [
   ...["flyer at 30", "flyer at 60", "flyer at 84"],
 ];
 for (const { speed, name, obstacles } of [
-  // Two or three cacti together come later there, when the dino is fast enough to jump over them.
   { speed: 6, name: "lowest", obstacles: ["cactusLarge x1", "cactusSmall x1"] },
   { speed: 13, name: "highest", obstacles: everything },
 ]) {
@@ -218,7 +202,6 @@ test("turning the screen keeps the run going", async ({ page }) => {
   await openDino(page, url);
   const turn = async (viewport: typeof upright, view: number) => {
     await page.setViewportSize(viewport);
-    // The browser tells the game about the new size when it draws the page.
     await expect(page.locator("canvas")).toHaveJSProperty("height", view === PHONE ? 150 : 300);
     await page.clock.runFor(50);
     expect(await shown(page)).toBe(view);
@@ -231,12 +214,10 @@ test("turning the screen keeps the run going", async ({ page }) => {
   let turnsWithObstacles = 0;
   let turnsInTheAir = 0;
   for (let i = 0; i < 16; i++) {
-    // Not in step with the obstacles, so the turns come at any moment of a jump.
     await page.clock.runFor(4000 + i * 130);
     turnsWithObstacles += await page.evaluate(() => Math.min(window.dinoGame.obstacles.length, 1));
     if ((await dino(page)).bottom < 130) turnsInTheAir++;
     await (i % 2 ? turn(upright, PHONE) : turn(sideways, WIDE));
-    // The ground reaches the edge right away.
     const { rects } = await lastFrame(page);
     const bumps = rects.filter(({ y, h }) => y > 132 && h === 2).map(({ x }) => x);
     expect(Math.max(...bumps)).toBeGreaterThan((i % 2 ? PHONE : WIDE) - 80);
@@ -262,7 +243,6 @@ for (const [name, viewport] of Object.entries({ "on a phone": upright, "in the w
       ...[1, 2, 3].flatMap((size) => [cactus("cactusSmall", size, 0), cactus("cactusLarge", size, 0)]),
       ...[30, 60, 84].flatMap((y) => [flyer(y, 0, 0), flyer(y, 0, 1)]),
     ];
-    // The dino is from 25 to 67, so the first ones touch it.
     const places = Array.from({ length: Math.floor((view - 26) / 5) }, (_, i) => 26 + i * 5);
     const seen = await page.evaluate(
       ([kinds, places]) => {
@@ -300,16 +280,13 @@ for (const [name, viewport] of Object.entries({ "on a phone": upright, "in the w
         check(isWhole || !parts.length, "only a part is drawn");
         check(isWhole || x >= 67, "it touches the dino, but is hidden");
         for (const part of parts) {
-          // With its line and its tip, the arrow is 13 in every direction.
           const besideArrow = part.x + part.w < arrow.x - 13 || part.x > arrow.x + 13;
           const aboveOrBelow = part.y + part.h < arrow.y - 13 || part.y > arrow.y + 13;
           check(besideArrow || aboveOrBelow, "it touches the arrow");
-          // The words stand on 55.
           const besideWords = part.x + part.w < words.left || part.x > words.right;
           check(besideWords || part.y >= 55, "it touches the words");
         }
         check(words.right < view, "the words are cut off");
-        // They only move aside for a high flyer at the dino.
         check(arrow.x === view / 2 || (kind.y === 30 && x < 67), "the arrow is not in the middle");
       }
     }
@@ -333,7 +310,6 @@ test.describe("with a finger", () => {
       return path(page, 1000);
     };
     const still = await jump();
-    // In the air at once, and back on the ground only once.
     expect(still[0]).toBeLessThan(130);
     const landing = still.indexOf(130);
     expect(landing).toBeGreaterThan(10);
@@ -361,7 +337,6 @@ test.describe("with a finger", () => {
   test("swiping down ducks under a flyer until the finger lifts", async ({ page }) => {
     await openDino(page, url);
     await start(page);
-    // Too low to stand under, and it takes about 2 seconds to pass.
     await place(page, flyer(60, 250));
     const { down, move, up } = await finger(page);
     await down(180, 400);
@@ -373,7 +348,6 @@ test.describe("with a finger", () => {
     expect(await dino(page)).toEqual(ducking);
     for (let i = 0; i < 15; i++) {
       await page.clock.runFor(100);
-      // A finger is never quite still, and may move back up a little.
       await move(0, i % 2 ? 3 : -4);
       expect(await dino(page)).toEqual(ducking);
     }
@@ -410,7 +384,6 @@ test.describe("with a finger", () => {
     expect(await landing(true)).toBeLessThan((await landing(false)) / 2);
   });
 
-  /** Two real fingers, which start at different places. */
   async function twoFingers(page: Page) {
     const cdp = await page.context().newCDPSession(page);
     const send = async (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number; id: number }[]) => {
@@ -433,7 +406,6 @@ test.describe("with a finger", () => {
       await page.clock.runFor(300);
       expect(await dino(page)).toEqual(ducking);
 
-      // Too low to stand under.
       await place(page, flyer(60, 250));
       await send("touchStart", swiped, second);
       expect(await dino(page)).toEqual(ducking);
@@ -480,7 +452,6 @@ test.describe("with a finger", () => {
       expect(await dino(page)).toEqual(standing);
       await send("touchStart", first, second);
       expect((await dino(page)).bottom).toBeLessThan(130);
-      // Only the finger that jumped can cut its jump short.
       if (firstLifts) await send("touchEnd", first);
       else await page.clock.runFor(50);
       return path(page, 1000);
@@ -495,16 +466,13 @@ test.describe("with a finger", () => {
       const { send, first, second } = await twoFingers(page);
       await send("touchStart", first);
       await page.clock.runFor(wait);
-      // Too low to stand under.
       await place(page, flyer(60, 300));
       await send("touchStart", first, second);
-      // Long enough for the browser to see a pinch, if it may.
       for (let i = 1; i <= 6; i++) await send("touchMove", first, { ...second, y: 400 + i * 20 });
       for (let i = 0; i < 20; i++) {
         await page.clock.runFor(100);
         expect(await dino(page)).toEqual(ducking);
       }
-      // The next cactus may be there already.
       const kinds = await page.evaluate(() => window.dinoGame.obstacles.map(({ kind }) => kind));
       expect(kinds, "the flyer has passed").not.toContain("ptera");
       expect(await isOver(page)).toBe(false);
@@ -523,7 +491,6 @@ test.describe("with a finger", () => {
         expect(await isOver(page)).toBe(true);
       }
       const { send, first, second } = await twoFingers(page);
-      // The two fingers of a pinch never land at the same moment, so the first one starts a run.
       await send("touchStart", first);
       await page.clock.runFor(150);
       expect(await isOver(page)).toBe(false);
@@ -540,7 +507,6 @@ test.describe("with a finger", () => {
     await openDino(page, url);
     let loads = 0;
     page.on("framenavigated", () => loads++);
-    // The page fits the screen, so there is nothing to scroll without this.
     await page.addStyleTag({ content: "body{height:3000px}" });
     await page.evaluate(() => {
       window.addEventListener("pointercancel", () => (document.documentElement.dataset.cancelled = ""));
@@ -555,8 +521,7 @@ test.describe("with a finger", () => {
       await up();
     }
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    // The browser takes a touch away from the page to scroll with it.
-    await expect(page.locator("html")).not.toHaveAttribute("data-cancelled");
+    await expect(page.locator("html"), "the browser takes no touch away to scroll").not.toHaveAttribute("data-cancelled");
     expect(loads).toBe(0);
   });
 
@@ -588,7 +553,6 @@ test.describe("with a finger", () => {
   test("ducking with a second finger works in real time", { tag: "@timing" }, async ({ page }) => {
     await openDino(page, url);
     await start(page);
-    // Far away, so nothing else comes.
     await place(page, flyer(60, 100_000));
     await page.clock.resume();
     const cdp = await page.context().newCDPSession(page);
@@ -663,7 +627,6 @@ test("only the main mouse button plays, and dragging it does not duck", async ({
   }
 });
 
-// The site's copy has no theme button, but the original game does.
 test("pressing a button on the page does not start the game", async ({ page }) => {
   await openDino(page, url);
   await page.evaluate(() => {

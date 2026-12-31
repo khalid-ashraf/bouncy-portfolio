@@ -1,12 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { drawnFonts, outsideRequests } from "./helpers";
+import { drawnFonts, expectLimeRing, outsideRequests } from "./helpers";
 
 const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
 const LIME = "rgb(198, 241, 53)";
 const CONTROLS = "a[href], button, summary, input, select, textarea, iframe, [tabindex]:not([tabindex='-1'])";
 
-/** Opens the page at rest: no entrance or smooth scrolling, and the fonts are in. */
 async function open(page: Page, width: number) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width, height: 900 });
@@ -50,8 +49,7 @@ test("the footer credits the source", async ({ page }) => {
   );
 });
 
-test("the js class is set before the first paint", async ({ page }) => {
-  // The browser cannot paint before <body> exists.
+test("the js class is set before <body> exists, so before the first paint", async ({ page }) => {
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {
       if (!document.body) return;
@@ -78,7 +76,6 @@ for (const width of WIDTHS) {
     await open(page, width);
     const { scrollWidth, clientWidth, checked, cut } = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement;
-      // These may lean over the edge: hero windows, floating logos and the hidden skip link.
       const exempt = "[data-swings='large'], [data-logo], .skip-link";
       const cut: string[] = [];
       let checked = 0;
@@ -109,7 +106,6 @@ for (const width of WIDTHS) {
 
   test(`buttons and standalone links are at least 44px high at ${width}px`, async ({ page }) => {
     await open(page, width);
-    // Links inside a sentence are not standalone. offsetHeight ignores tilting.
     const heights = await page
       .locator("a[href]:not(p a), button")
       .evaluateAll((els) =>
@@ -140,10 +136,7 @@ for (const width of [360, 1440]) {
       const focused = page.locator(":focus");
       await expect(focused, name).toHaveAttribute("data-tab-stop", String(index));
       await expect(focused, name).toBeInViewport();
-      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
-      await expect(focused, name).toHaveCSS("outline-color", LIME);
-      await expect(focused, name).toHaveCSS("outline-style", "solid");
-      await expect(focused, name).toHaveCSS("outline-width", "2px");
+      await expectLimeRing(focused, name);
     }
   });
 

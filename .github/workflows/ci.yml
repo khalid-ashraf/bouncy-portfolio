@@ -8,7 +8,6 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the run it replaces. Each run on main has its own group.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -20,11 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The merge of the pull request and what it is merged into, to see what changed.
           fetch-depth: 2
       # The job itself always runs, because main only accepts pull requests on which it passed.
-      # Its steps are skipped if no changed file can affect a check, the build or a test. That is only
-      # safe on a pull request into main, where everything else has been checked already.
       - name: Find out whether the site can be affected
         id: changes
         env:
@@ -43,7 +39,6 @@ jobs:
           fi
           echo "Run the checks: $site"
           echo "site=$site" >> "$GITHUB_OUTPUT"
-      # Reads the pnpm version from "packageManager" in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.changes.outputs.site == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -53,6 +48,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: steps.changes.outputs.site == 'true'
-      # The runner already has Chrome, so there is no browser to download.
       - run: pnpm verify
         if: steps.changes.outputs.site == 'true'

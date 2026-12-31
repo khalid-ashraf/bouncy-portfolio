@@ -1,5 +1,4 @@
 ---
-// A technology's logo in its brand colour. Takes everything an <svg> does.
 import type { HTMLAttributes } from "astro/types";
 import { type SimpleIcon, siNextdotjs, siNodedotjs, siReact, siRedux, siTailwindcss, siTypescript } from "simple-icons";
 import type { LogoId } from "../content/site";
@@ -18,7 +17,6 @@ const icons: Record<LogoId, SimpleIcon> = {
 };
 
 const { id, ...rest } = Astro.props;
-// The colour of Next.js is black, like the page.
 const color = id === "nextjs" ? "#fff" : `#${icons[id].hex}`;
 ---
 

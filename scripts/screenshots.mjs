@@ -1,7 +1,3 @@
-// Takes the pictures of the projects for the site and saves them in src/assets/projects/.
-// The games come from public/demos/. The 3D portfolio is a separate repo, expected in the folder
-// above this one, with its build in dist/. Nothing is written to it.
-// The pictures are committed, so the site itself builds without that repo.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -25,7 +21,6 @@ const contentTypes = {
   ".svg": "image/svg+xml",
 };
 
-/** Serves a folder on a free port. */
 async function serve(folder) {
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
@@ -42,21 +37,17 @@ async function serve(folder) {
   return { url: `http://localhost:${server.address().port}`, stop: () => server.close() };
 }
 
-/** The dino jumps over a cactus. The clock and the random numbers are fixed, so every run is the same. */
 async function playDino(page) {
   await openDino(page, work.projects.find(({ id }) => id === "dino").demo);
   await autoplay(page);
-  // Chosen by eye, because here nothing covers the moon, the score or a cactus.
   await page.clock.runFor(26_256);
 }
 
-/** 60 characters at an even speed of 80 words per minute, with one mistake. */
 async function playTyping(page) {
   await fixTexts(page, 0.25);
   await openTyping(page);
   await field(page).click();
   const text = await shownText(page);
-  // The number 0.25 gives a text with "layout" in a place that is still in view on a phone at the end.
   expect(text.slice(0, 60)).toContain("layout");
   const mistake = text.indexOf("layout") + 1;
   for (let at = 0; at < 60; at++) {
@@ -67,10 +58,8 @@ async function playTyping(page) {
   await settled(page);
 }
 
-/** Waits for the model and the web font. Both come late, and the page looks unfinished without them. */
 async function show3dPortfolio(page) {
   await page.goto("/");
-  // The canvas is see-through until the model with all its textures is there.
   const drawnShare = () =>
     page.locator("canvas").first().evaluate((canvas) => {
       const copy = new OffscreenCanvas(100, 100).getContext("2d");
@@ -90,7 +79,6 @@ const pictures = [
   { file: "dino-work.png", folder: demosRoot, width: 960, height: 536, prepare: playDino },
   { file: "typing-work.png", folder: demosRoot, width: 960, height: 536, prepare: playTyping },
   { file: "typing-phone.png", folder: demosRoot, width: 402, height: 874, isPhone: true, prepare: playTyping },
-  // As large as the others, but of a wider window: in a narrow one, the computer covers the text.
   {
     file: "portfolio-3d.png",
     folder: portfolioRoot,
@@ -101,7 +89,6 @@ const pictures = [
   },
 ];
 
-/** Takes one picture. Fails if anything went wrong on the page, such as a missing file. */
 async function take(browser, urls, { file, folder, width, height, scale = 2, isPhone = false, prepare }) {
   const page = await browser.newPage({
     baseURL: urls.get(folder),
@@ -135,10 +122,8 @@ try {
     servers.push(server);
     urls.set(folder, server.url);
   }
-  // Without this flag, small text in the pictures gets coloured edges.
   browser = await chromium.launch({ channel: "chrome", args: ["--disable-lcd-text"] });
   const images = await Promise.all(pictures.map((picture) => take(browser, urls, picture)));
-  // Saved only when all are there, so that a failure does not leave a mix of old and new pictures.
   mkdirSync(outDir, { recursive: true });
   pictures.forEach(({ file }, index) => writeFileSync(join(outDir, file), images[index]));
   console.log(`Saved ${pictures.length} pictures in src/assets/projects/. Look at each one before you commit.`);

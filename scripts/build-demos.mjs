@@ -1,6 +1,3 @@
-// Builds the playable projects into public/demos/. The projects are separate repos,
-// expected in the folder above this one, and nothing is written to them.
-// The built demos are committed, so the site itself builds without those repos.
 import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,11 +6,8 @@ import { siteRgb, siteValue, writeTheme } from "./demo-theme.mjs";
 const root = resolve(import.meta.dirname, "..");
 const demosDir = join(root, "public/demos");
 
-// Patches change the built files only. Each one must match exactly `count` times. "$&" keeps the match.
-
 const sharedPatches = [
   {
-    // Keeps the demos out of search results.
     what: "place for the noindex tag",
     files: "index.html",
     find: /(\s*)<title>/g,
@@ -21,7 +15,6 @@ const sharedPatches = [
     count: 1,
   },
   {
-    // Comes before the demo's own styles, so those win.
     what: "place for the theme",
     files: "index.html",
     find: /(\s*)<title>/g,
@@ -30,7 +23,6 @@ const sharedPatches = [
   },
 ];
 
-/** The game fades between a day and a night colour. With both the same, it is always dark. */
 const dayAndNight = (rgb) => `[[${rgb}],[${rgb}]]`;
 
 const dinoPatches = [
@@ -49,8 +41,7 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Text in a canvas does not wait for its font, so the game does, but for 3 seconds at most.
-    what: "start of the app",
+    what: "start of the app, to wait for the fonts",
     files: "assets/*.js",
     find: /\(0,[\w$]+\.createRoot\)/g,
     replace:
@@ -59,7 +50,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Ignores the system's theme and any saved one.
     what: "first theme",
     files: "assets/*.js",
     find: /(\.useState\)\()[\w$]+(?=\);return\(0,[\w$]+\.useLayoutEffect\)\(\(\)=>\{document\.documentElement\.dataset\.theme=)/g,
@@ -95,7 +85,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // The site has no dark grey for this, so the clouds keep the one they had at night.
     what: "cloud colour",
     files: "assets/*.js",
     find: /\[\[192,192,192\],\[63,63,63\]\]/g,
@@ -124,8 +113,7 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // A canvas cannot ask a font for digits of equal width, so each digit gets the space of a zero.
-    what: "place for the score digits",
+    what: "place for score digits of equal width",
     files: "assets/*.js",
     find: /drawHud\(\)\{/g,
     replace:
@@ -149,7 +137,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // The moon and the sun are often right behind "GAME OVER", which made it hard to read.
     what: "sky drawing",
     files: "assets/*.js",
     find: /this\.drawSky\(/g,
@@ -157,7 +144,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Clouds behind the words made them hard to read too.
     what: "cloud drawing",
     files: "assets/*.js",
     find: /for\(let [\w$]+ of this\.clouds\)(?=[\w$]+\([\w$]+,)/g,
@@ -165,8 +151,6 @@ const dinoPatches = [
     count: 1,
   },
   {
-    // Leaves out a flyer behind "GAME OVER", which is 168 wide, with its bottom at 55. The game
-    // keeps the words away from the flyer that ended it, and the cacti are all lower.
     what: "obstacle drawing",
     files: "assets/*.js",
     find: /(for\(let [\w$]+ of this\.obstacles)\)(?=this\.state===`crashed`&&this\.touchesArrow\()/g,
@@ -217,7 +201,6 @@ function build({ name, repoDir, vite, outDir }) {
   if (status !== 0) throw new Error(`${name}: the Vite build failed`);
 }
 
-/** With Windows line endings in a project, Git would show its pages and images as changed. */
 function useUnixLineEndings({ outDir }) {
   for (const file of globSync("*.{html,svg}", { cwd: outDir })) {
     const path = join(outDir, file);
@@ -239,7 +222,6 @@ function patch({ name, outDir }, { what, files, find, replace, count }) {
 }
 
 try {
-  // Check everything first, so a missing project does not leave the demos half rebuilt.
   demos.forEach(checkRepo);
   writeTheme(join(demosDir, "theme"));
   for (const demo of demos) {

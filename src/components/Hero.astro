@@ -49,7 +49,6 @@ import SiteLink from "./SiteLink.astro";
 </section>
 
 <style>
-  /* One unit is 1px at 1440px wide, so the whole hero scales as one picture. */
   .hero {
     --u: min(0.0695vw, 1px);
     height: calc(var(--u) * 1010);
@@ -61,7 +60,6 @@ import SiteLink from "./SiteLink.astro";
     z-index: 2;
     top: calc(var(--u) * 52);
     left: calc(50% - var(--u) * 604);
-    /* Its empty parts lie on the dino window, which is a link. */
     pointer-events: none;
   }
 
@@ -99,7 +97,6 @@ import SiteLink from "./SiteLink.astro";
     padding: 0 18px;
     border: 1px solid var(--border-strong);
     border-radius: 10px;
-    /* On narrow laptops the second button may lie on the window. */
     background: var(--bg);
     font-size: 15px;
     font-weight: 500;
@@ -131,7 +128,6 @@ import SiteLink from "./SiteLink.astro";
     left: calc(50% - var(--u) * 52);
     width: calc(var(--u) * 1040);
     border-radius: 12px;
-    /* The screenshot is black like the page, so this edge defines the window. */
     box-shadow: 0 0 0 1px var(--border-strong);
   }
 
@@ -148,7 +144,6 @@ import SiteLink from "./SiteLink.astro";
     top: calc(var(--u) * 88);
     left: calc(50% + var(--u) * 372);
     width: var(--width);
-    /* The phone's own corners, for the focus ring. */
     border-radius: calc(var(--width) * 0.175);
   }
 
@@ -159,7 +154,6 @@ import SiteLink from "./SiteLink.astro";
     }
 
     .copy {
-      /* Still above the logos, whose shadows would dim the heading. The falling copies are above it. */
       position: relative;
       top: 0;
       left: 0;
@@ -175,7 +169,6 @@ import SiteLink from "./SiteLink.astro";
     }
   }
 
-  /* Foldables and tablets: one unit is 1px at 670px wide. The phone stands next to the copy. */
   @media (560px < width <= 900px) {
     .hero {
       --v: calc(100vw / 670);

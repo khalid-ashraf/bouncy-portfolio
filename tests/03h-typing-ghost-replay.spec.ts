@@ -32,19 +32,16 @@ const over = "The evidence rests.";
 const raceSwitch = (page: Page) => page.getByRole("checkbox", { name: "Race your best" });
 const ghost = (page: Page) => page.locator(".ghost");
 const backButton = (page: Page) => page.getByRole("button", { name: "Back to results" });
-/** The results stay on the page during a replay, but hidden, so this is the part that shows. */
 const screen = (page: Page, part = "") => page.locator(`.screen:not([hidden]) ${part}`);
 const message = (page: Page) => screen(page, "footer p");
 
 const save = (page: Page, name: string, value: string) =>
   page.evaluate(([name, value]) => localStorage.setItem(`typing-test:${name}`, value), [name, value]);
 
-/** A key, and how long to wait before it. */
 type Step = { key: string; wait: number };
 
 const press = (page: Page, key: string) => page.keyboard.press(key === " " ? "Space" : key);
 
-/** Types with the clock stopped between the keys, up to the end of the run. */
 async function play(page: Page, steps: Step[], length = 15_000) {
   let passed = 0;
   for (const { key, wait } of steps) {
@@ -56,14 +53,9 @@ async function play(page: Page, steps: Step[], length = 15_000) {
   await expectFinished(page);
 }
 
-/** The start of the text at an even speed, without mistakes. */
 const evenly = (text: string, letters: number, wait: number): Step[] =>
   [...text.slice(0, letters)].map((key, i) => ({ key, wait: i ? wait : 0 }));
 
-/**
- * The first 12 words, at an uneven speed. It has wrong letters that stay, corrected ones, extra
- * letters, a pause, and two ways back into the word before, one of them into a word left too early.
- */
 function unevenRun(text: string): Step[] {
   const words = text.split(" ").slice(0, 12);
   const keys: string[] = [];
@@ -78,10 +70,6 @@ function unevenRun(text: string): Step[] {
   return keys.map((key, i) => ({ key, wait: i === 0 ? 0 : i === 30 ? 1700 : [90, 170, 60, 240, 113][i % 5] }));
 }
 
-/**
- * Where the run is after each key, worked out here and not with the game's code: the characters of
- * the text it has passed, without extra letters.
- */
 function placesOf(text: string, steps: Step[]) {
   const words = text.split(" ");
   const typed = [""];
@@ -99,7 +87,6 @@ function placesOf(text: string, steps: Step[]) {
 
 const placeAt = (places: ReturnType<typeof placesOf>, time: number) => places.findLast((step) => step.time <= time)!.place;
 
-/** Which place in the text the ghost stands at, as characters, or what is wrong with where it is. */
 const ghostPlace = (page: Page) =>
   page.evaluate(() => {
     const mark = document.querySelector(".ghost");
@@ -119,10 +106,9 @@ const ghostPlace = (page: Page) =>
     return `at ${x}, ${y}, on no letter`;
   });
 
-/** Opens the game and finishes a first run, so that there is a best run to race. */
 async function openWithBest(page: Page, { letters = 60, wait = 200 } = {}) {
   await openTyping(page);
-  await field(page).focus(); // On a touch screen, it waits for a tap
+  await field(page).focus();
   await play(page, evenly(await shownText(page), letters, wait));
   await againButton(page).click();
   await expect(raceSwitch(page)).toBeVisible();
@@ -138,7 +124,6 @@ test.describe("the switch for the race", () => {
     await clickOutside(page);
     await expect(raceSwitch(page), "after a cancelled run").toHaveCount(0);
     await field(page).click();
-    // Less than 80% accuracy is no best.
     await play(page, [...evenly(await shownText(page), 5, 100), ...[1, 2, 3].map(() => ({ key: wrong, wait: 50 }))]);
     await againButton(page).click();
     await expect(raceSwitch(page), "after a run that is no best").toHaveCount(0);
@@ -204,7 +189,6 @@ test.describe("the switch for the race", () => {
           await expect(field(page)).toBeFocused();
           await expect(field(page)).toHaveValue(text.slice(0, 3));
         }
-        // 11 letters after 2 seconds, and 5 more after the next one: it did not wait while it was off.
         await expect.poll(() => ghostPlace(page)).toBe(11);
         await raceSwitch(page).click();
         await page.clock.runFor(1000);
@@ -249,14 +233,12 @@ test.describe("the switch for the race", () => {
       await page.keyboard.type((await shownText(page))[0]);
       await page.clock.runFor(1000);
       await expect(ghost(page)).toHaveCount(isOn ? 1 : 0);
-      // Nothing is remembered before there is a choice.
       expect(await saved(page, "options")).toBeNull();
 
       await raceSwitch(page).click();
       expect(await saved(page, "options")).toEqual({ seconds: 15, type: "office", race: !isOn });
       await page.reload();
       await expect(raceSwitch(page)).toBeChecked({ checked: !isOn });
-      // It counts for the other times and texts too.
       await option(page, "Plain").click();
       await play(page, evenly(await shownText(page), 30, 100));
       await againButton(page).click();
@@ -350,7 +332,6 @@ test.describe("the switch for the race", () => {
 });
 
 test.describe("the ghost", () => {
-  // Without motion it jumps, so that its place can be read at any moment.
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(() => {
@@ -379,7 +360,6 @@ test.describe("the ghost", () => {
       await expect(ghost(page), "it waits for the first letter").toHaveCount(0);
       await page.keyboard.press(wrong);
       let passed = 0;
-      // Not in step with the keys of the best run. Now and then this run types on too, also extra letters.
       for (let i = 0; passed < 14_700; i++) {
         const wait = [37, 61, 143][i % 3];
         await page.clock.runFor(wait);
@@ -407,7 +387,6 @@ test.describe("the ghost", () => {
     expect(mark.opacity).toBeLessThan(0.6);
     expect(cursor).toMatchObject({ backgroundColor: lime, width: mark.width, height: mark.height });
 
-    // What is on top, with the ghost pushed over a letter and over the cursor.
     const onTop = await page.evaluate(() => {
       const mark = document.querySelector<HTMLElement>(".ghost")!;
       for (const el of document.querySelectorAll<HTMLElement>(".ghost, .cursor, .text *")) el.style.pointerEvents = "auto";
@@ -441,7 +420,6 @@ test.describe("the ghost", () => {
     expect(await ghostPlace(page)).toBe(2);
     await page.clock.runFor(200);
     await expect(ghost(page), "caught up again").toBeHidden();
-    // At the end of a word, extra letters do not matter: both have the space to type next.
     const end = text.indexOf(" ");
     await page.keyboard.type(text.slice(3, end) + wrong + wrong);
     await expect(ghost(page)).toBeVisible();
@@ -455,12 +433,10 @@ test.describe("the ghost", () => {
     const text = await shownText(page);
     await page.keyboard.insertText(text.slice(0, 150));
     await page.clock.runFor(1000);
-    // The letter is in a row that has moved up, out of the box.
     await expect.poll(() => ghostPlace(page)).toBe(11);
     const { bottom } = await ghost(page).evaluate((el) => el.getBoundingClientRect());
     expect(bottom).toBeLessThan((await boxOf(page.locator(".rows"))).y);
     await expect(page.locator(".rows")).toHaveCSS("overflow-y", "clip");
-    // Turning the phone brings it to the place of its letter there.
     for (const [width, height] of [[874, 402], [320, 568], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => ghostPlace(page), `${width}px`).toBe(11);
@@ -531,7 +507,6 @@ test.describe("the ghost", () => {
       await page.clock.runFor(time);
       passed += time;
     };
-    // Off for less than a letter, for a few letters in the same row, and into another row.
     for (const [before, off] of [[500, 100], [400, 1000], [2000, 100], [900, 600], [1000, 2500], [100, 100]]) {
       await wait(before);
       await stillness(page);
@@ -546,7 +521,6 @@ test.describe("the ghost", () => {
       rows.add(Math.round((await boxOf(ghost(page))).y));
     }
     expect(rows.size, "in more than one row").toBeGreaterThan(1);
-    // After that, it glides again.
     const glidesBefore = await glides();
     await wait(200);
     await expect.poll(glides).not.toBe(glidesBefore);
@@ -576,7 +550,6 @@ test.describe("the ghost", () => {
   test("stops at the end of a shorter text until its run is over", async ({ page }) => {
     await openTyping(page);
     await option(page, "No clock").click();
-    // One with many words, and then one with fewer.
     const countWords = async () => (await shownText(page)).split(" ").length;
     while ((await countWords()) < 28) await restartButton(page).click();
     const long = await shownText(page);
@@ -612,7 +585,6 @@ test.describe("the ghost", () => {
     };
     await expect.poll(afterASecond).toBe(11);
     await restartButton(page).click();
-    // Slower, so the ghost stays the same.
     await play(page, evenly(await shownText(page), 20, 50));
     await againButton(page).click();
     expect(await afterASecond()).toBe(11);
@@ -683,14 +655,12 @@ test.describe("the ghost", () => {
       await expectNoGhost(what);
     }
 
-    // The best of another tab with an older version of the game.
     await save(page, "best-run:15-office", good);
     await page.reload();
     await expect(raceSwitch(page), "the good run is accepted").toBeVisible();
     await save(page, "bests", '{"15-office":41}');
     await page.reload();
     await expect(raceSwitch(page)).toHaveCount(0);
-    // Also when it is noticed at the end of a run.
     await save(page, "bests", '{"15-office":40}');
     await page.reload();
     await expect(raceSwitch(page)).toBeVisible();
@@ -700,7 +670,6 @@ test.describe("the ghost", () => {
     await againButton(page).click();
     await expect(raceSwitch(page)).toHaveCount(0);
 
-    // Beating the best brings a ghost again.
     await play(page, evenly(await shownText(page), 120, 50));
     await againButton(page).click();
     await expect(raceSwitch(page)).toBeVisible();
@@ -711,7 +680,6 @@ test.describe("the ghost", () => {
     const problems: string[] = [];
     page.on("pageerror", ({ message }) => problems.push(message));
     await page.addInitScript(() => {
-      // As if the storage was almost full.
       const { setItem } = Storage.prototype;
       Storage.prototype.setItem = function (name, value) {
         if (name.includes("best-run")) throw new DOMException("blocked", "QuotaExceededError");
@@ -721,7 +689,6 @@ test.describe("the ghost", () => {
     await openTyping(page);
     await play(page, evenly(await shownText(page), 50, 100));
     await againButton(page).click();
-    // Reduced motion is on, and the choice could not be saved before.
     if (!(await raceSwitch(page).isChecked())) await raceSwitch(page).click();
     await page.keyboard.type((await shownText(page))[0]);
     await page.clock.runFor(1000);
@@ -731,14 +698,12 @@ test.describe("the ghost", () => {
     expect(problems).toEqual([]);
   });
 
-  // As a real browser: times with fractions, and a number on screen that is rounded.
   test("a sound run is never refused because of rounding", async ({ page }) => {
     await openTyping(page);
     await option(page, "No clock").click();
     for (let i = 0; i < 12; i++) {
       const text = await shownText(page);
       await page.evaluate((offset) => {
-        // Gives every event a time with a fraction.
         const { get } = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp")!;
         const real = (window as { realStamp?: () => number }).realStamp ?? get!;
         Object.assign(window, { realStamp: real });
@@ -783,7 +748,6 @@ test.describe("the ghost", () => {
       await expect(ghost(page)).toHaveCSS("border-left-color", text);
       await expect(ghost(page)).toHaveCSS("border-left-width", "2px");
       await expect(page.locator(".cursor")).toHaveCSS("border-left-style", "none");
-      // Really on the screen, and not under a background: its middle part, with and without it.
       const { x, y, height } = await boxOf(ghost(page));
       const clip = { x: Math.floor(x), y: Math.round(y + height / 4), width: 3, height: Math.round(height / 2) };
       const isOnScreen = await page.screenshot({ clip });
@@ -798,7 +762,6 @@ test.describe("the ghost", () => {
   }
 });
 
-/** What a replay shows: the numbers, and every letter with its colour, up to the cursor. */
 const shownRun = (page: Page) =>
   screen(page).evaluate((screen) => ({
     numbers: [...screen.querySelectorAll(".numbers > *")].map((el) => el.textContent),
@@ -824,7 +787,6 @@ test.describe("the replay", () => {
     await openTyping(page);
     const text = await shownText(page);
     const steps = unevenRun(text);
-    // What the screen of the run showed after each key, and just after each second.
     const seen: { time: number; state: Awaited<ReturnType<typeof shownRun>> }[] = [];
     let passed = 0;
     const lookAt = async (time: number) => {
@@ -855,7 +817,6 @@ test.describe("the replay", () => {
     for (const { time, state } of seen) {
       await page.clock.runFor(time - played);
       played = time;
-      // Two things can happen in the same millisecond. Then only the last one shows.
       const last = seen.findLast((other) => other.time === time)!.state;
       await expect.poll(() => shownRun(page), `after ${time}ms`).toEqual(last);
       expect(state.words).toHaveLength(last.words.length);
@@ -866,7 +827,6 @@ test.describe("the replay", () => {
     await page.clock.runFor(1);
     await expect(message(page)).toHaveText(over);
     expect(await shownRun(page)).toEqual({ ...end, numbers: ["0s", `${wpm} WPM`, `${accuracy}% accuracy`] });
-    // It stays there.
     await page.clock.runFor(60_000);
     expect(await shownRun(page)).toEqual({ ...end, numbers: ["0s", `${wpm} WPM`, `${accuracy}% accuracy`] });
   });
@@ -977,11 +937,9 @@ test.describe("the replay", () => {
       await expect(message(page)).toHaveText(wait > 15_000 ? over : playing);
       await page.keyboard.press("Enter");
       await expect(evidenceButton(page)).toBeFocused();
-      // At once: the parts do not rise again.
       expect(await page.evaluate(() => document.querySelector(".results")!.getAnimations({ subtree: true }).length)).toBe(0);
       expect(await parts()).toEqual(before);
       expect(await storage()).toBe(storedBefore);
-      // And keys work at once.
       await page.keyboard.press("Tab");
       await expect(copyButton(page)).toBeFocused();
     }
@@ -1042,7 +1000,6 @@ test.describe("the replay", () => {
     await play(page, evenly(await shownText(page), 40, 100));
     await openReplay(page);
     await page.clock.runFor(1000);
-    // The one that is chosen already changes nothing.
     await option(page, "Office").click();
     await expect(message(page)).toHaveText(playing);
     await option(page, "Picky").click();
@@ -1070,7 +1027,6 @@ test.describe("the replay", () => {
     await page.clock.runFor(2350);
     const typed = screen(page, ".right, .wrong");
     const cursor = async () => (await shownRun(page)).cursor;
-    // Becoming visible without having been hidden changes nothing.
     await setHidden(page, false);
     const [count, place] = [await typed.count(), await cursor()];
     for (const wait of [500, 60_000]) {
@@ -1150,7 +1106,6 @@ test.describe("the replay", () => {
       const fixed = [page.locator("h1"), ...(await page.locator(".choices").all())];
       const boxes = (places: Locator[]) => Promise.all(places.map(boxOf));
       const [before, typing] = [await boxes(fixed), await boxes([".time", ".box"].map((part) => page.locator(part)))];
-      // The longest numbers a run can really have.
       await page.keyboard.insertText((await shownText(page)).slice(0, 240));
       await page.clock.runFor(15_000);
       await expectFinished(page);
@@ -1195,7 +1150,6 @@ test.describe("the replay", () => {
         expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight])).toEqual([0, height]);
       };
       await expectInView();
-      // A click on the empty page does not bring the options into the way.
       await clickOutside(page);
       for (let i = 0; i < 4; i++) {
         await page.clock.runFor(4000);
@@ -1273,7 +1227,6 @@ test.describe("the replay on a touch screen", () => {
     await page.clock.runFor(1);
     await evidenceButton(page).tap();
     await expect(backButton(page)).toBeFocused();
-    // The phone turns halfway.
     await page.setViewportSize({ width: 874, height: 402 });
     await page.clock.runFor(1000);
     await expect(screen(page, ".box")).toBeInViewport({ ratio: 1 });
@@ -1286,7 +1239,6 @@ test.describe("the replay on a touch screen", () => {
 });
 
 test.describe("in real time", () => {
-  /** Notes the place of the ghost in every frame, and the time of every key, in milliseconds. */
   const watch = (page: Page) =>
     page.addInitScript(() => {
       const keys: number[] = [];
@@ -1323,7 +1275,6 @@ test.describe("in real time", () => {
     await page.keyboard.press("Enter");
     await expect(field(page)).toBeFocused();
     const text = await shownText(page);
-    /** Where the ghost should be at each place, from the left and the top of the text. */
     const spots = await page.locator(".text").evaluate((text) => {
       const origin = text.getBoundingClientRect();
       return [...text.querySelectorAll(".word")].flatMap((word) => {
@@ -1343,14 +1294,12 @@ test.describe("in real time", () => {
     let checked = 0;
     best.forEach((time, i) => {
       const [from, to] = [time - best[0], (best[i + 1] ?? Infinity) - best[0]];
-      // While the ghost is on this letter, more than 100ms after the best run got there.
       const seen = frames.filter((frame) => frame.time - start > from + 100 && frame.time - start < to);
       for (const { x, y } of seen.slice(0, 40)) {
         expect(Math.abs(x - spots[i + 1].x), `x of letter ${i + 1}`).toBeLessThanOrEqual(1);
         expect(Math.abs(y + 17 - spots[i + 1].y), `y of letter ${i + 1}`).toBeLessThanOrEqual(5);
         checked++;
       }
-      // And it never gets there before the best run did.
       const early = frames.filter((frame) => frame.time - start < from - 1 && frame.time - start > from - 50);
       for (const { x, y } of early) {
         expect(Math.abs(x - spots[i + 1].x) + Math.abs(y + 17 - spots[i + 1].y), `not yet at letter ${i + 1}`).toBeGreaterThan(1);
@@ -1381,10 +1330,8 @@ test.describe("in real time", () => {
     const before = { timers: await timers(), frames: await frames() };
     await page.keyboard.press((await shownText(page))[0]);
     await page.waitForTimeout(3000);
-    // One timer for each letter. A browser may come a little early once in a while.
-    expect((await timers()) - before.timers).toBeLessThanOrEqual(30);
+    expect((await timers()) - before.timers, "about one timer for each letter").toBeLessThanOrEqual(30);
     expect(await frames()).toBe(before.frames);
-    // The best run typed nothing more, so there is nothing left to do but the clock.
     const later = await timers();
     await page.waitForTimeout(2000);
     expect((await timers()) - later).toBeLessThanOrEqual(1);
@@ -1396,7 +1343,6 @@ test.describe("in real time", () => {
     await openTyping(page);
     await option(page, "60s").click();
     await option(page, "Picky").click();
-    // As fast as the visitor in this test, so that both move all the time.
     const best = [...(await shownText(page)).slice(0, 400)];
     for (let i = 0; i < best.length; i += 5) {
       await page.keyboard.type(best.slice(i, i + 5).join(""));
@@ -1427,7 +1373,6 @@ test.describe("in real time", () => {
     const read = () => page.evaluate(() => (window as unknown as { times: number[] }).times);
     await expect.poll(async () => (await read()).length).toBeGreaterThan(10);
     const times = (await read()).sort((a, b) => a - b);
-    // Any other program can hold up a single frame, so this leaves out the slowest one in twenty.
     expect(times[Math.floor(times.length * 0.95)], `all times: ${times}`).toBeLessThanOrEqual(50);
   });
 

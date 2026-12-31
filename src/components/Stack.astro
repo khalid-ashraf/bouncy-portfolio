@@ -25,10 +25,8 @@ import Logo from "./Logo.astro";
 
 <style>
   .stack {
-    /* Room for the biggest logo between the tiles and the next heading. */
     --below: 72px;
     padding-top: 24px;
-    /* The button goes under the tiles: 48px high, 40px below them. */
     padding-bottom: calc(40px + 48px + var(--below));
   }
 
@@ -57,7 +55,6 @@ import Logo from "./Logo.astro";
   li {
     display: grid;
     align-content: start;
-    /* The logos land on the names and captions, so these must not be wider than their text. */
     justify-items: start;
     font-size: 15px;
   }
@@ -109,7 +106,6 @@ import Logo from "./Logo.astro";
     }
 
     h2 {
-      /* Smaller and looser than the source: in this font, the "y" would run into the "b" below it. */
       font-size: 17.4vw;
       line-height: 0.94;
     }

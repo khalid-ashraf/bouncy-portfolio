@@ -1,8 +1,3 @@
-// Stops private terms from being published. The terms are in private-terms.txt,
-// which is never committed. Checks every commit that is not on origin/main yet
-// (author, message, file names and changes), and any text files given as arguments.
-// Says where a term was found, but not which one.
-// Exit codes: 0 = clean, 1 = private term found, 2 = could not check.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +13,6 @@ try {
     .filter(Boolean);
   if (terms.length === 0) throw new Error("private-terms.txt is empty");
 
-  // Whole words only, so a longer word that starts with a term is allowed.
   const escaped = terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
   const pattern = new RegExp(`(?<![a-z0-9])(?:${escaped.join("|")})(?![a-z0-9])`, "i");
 

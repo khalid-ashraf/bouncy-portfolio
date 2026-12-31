@@ -12,7 +12,6 @@ const MUTED = "#a3a3a3";
 const LIME = "#c6f135";
 const CLOUD = "#3f3f3f";
 
-/** The colour of the page, and the ones really seen in the corners of the canvas. */
 const backgrounds = (page: Page) =>
   page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
     const { width, height } = canvas;
@@ -43,7 +42,6 @@ test("the page is already black while the game loads", async ({ page }) => {
 test("past 700 points, the sun replaces the moon and the background stays black", async ({ page }) => {
   await openDino(page, url);
   const skyRadii = async () => (await lastFrame(page)).arcs.map(({ r }) => r);
-  // The moon is two circles.
   expect(await skyRadii()).toEqual([10, 9]);
   await autoplay(page);
 
@@ -63,7 +61,6 @@ test("past 700 points, the sun replaces the moon and the background stays black"
 
 test("the dino is lime in every pose", async ({ page }) => {
   await openDino(page, url);
-  // In the middle of its body.
   const body = () =>
     page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
       const scale = canvas.width / 600;
@@ -104,14 +101,15 @@ test("the hint, the score and GAME OVER use the site's fonts and colours", async
   expect(title.colour).toBe(TEXT);
   expect(arcs.map(({ r }) => r), "only the restart arrow, and no moon behind the words").toEqual([11]);
 
-  // The canvas would quietly use another font if these had not loaded.
   const loaded = await page.evaluate(() => [...document.fonts].map(({ family, status }) => `${family}: ${status}`));
-  expect(loaded.sort()).toEqual(["Bricolage Grotesque Variable: loaded", "Inter Variable: loaded"]);
+  expect(loaded.sort(), "without them, the canvas quietly uses another font").toEqual([
+    "Bricolage Grotesque Variable: loaded",
+    "Inter Variable: loaded",
+  ]);
 
-  // The digits of each number are equally far apart, although a 1 is narrower than a 0.
   const middles = letters.filter(({ text }) => /\d/.test(text)).map(({ middle }) => middle);
   const steps = middles.slice(1).map((middle, i) => middle - middles[i]);
-  steps.splice(4, 1); // From the high score to the score.
+  steps.splice(4, 1);
   for (const step of steps) expect(step).toBeCloseTo(steps[0], 3);
 });
 
@@ -137,10 +135,8 @@ test("GAME OVER leaves no bits of the clouds and flyers behind it", async ({ pag
       return new Uint32Array(game.ctx.getImageData(0, 0, width, height).data.buffer);
     };
     const empty = draw([], []);
-    /** How many pixels of the thing can be seen. */
     const count = (pixels: Uint32Array) => pixels.filter((pixel, i) => pixel !== empty[i]).length;
 
-    // From the left of the words to the right of them.
     const places = Array.from({ length: 90 }, (_, i) => 100 + i * 4);
     const flyers = [0, 1].map((frame) =>
       places.map((x) => count(draw([], [{ kind: "ptera", size: 1, x, y: 30, w: 46, h: 40, frame }]))),
@@ -170,17 +166,14 @@ test("flyers stay in sight all the way across the screen during play", async ({ 
     };
     const empty = count([]);
     const places = Array.from({ length: 160 }, (_, i) => -40 + i * 4);
-    // The three heights they fly at.
     return [30, 60, 84].map((y) =>
       places.map((x) => count([{ kind: "ptera", size: 1, x, y, w: 46, h: 40, frame: 0 }]) - empty),
     );
   });
-  // Four parts for the body, two for the wings, and an eye.
   for (const flyer of parts) expect(new Set(flyer)).toEqual(new Set([7]));
 });
 
 test("the first frame already has the site's font", { tag: "@timing" }, async ({ page }) => {
-  // Much slower than the script.
   await page.route("**/*.woff2", async (route) => {
     await new Promise((done) => setTimeout(done, 500));
     await route.continue();
@@ -198,7 +191,6 @@ test("the first frame already has the site's font", { tag: "@timing" }, async ({
 
 test("the game starts without a font that never arrives", { tag: "@timing" }, async ({ page }) => {
   await page.route("**/inter-*.woff2", () => {});
-  // The page's load event may wait for the font too.
   await page.goto(url, { waitUntil: "commit" });
   await expect(page.locator("canvas")).toBeVisible({ timeout: 10_000 });
 });
@@ -207,7 +199,6 @@ test("the picture comes back after the browser cleared the canvas", async ({ pag
   await openDino(page, url);
   const picture = () => page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   const before = await picture();
-  // What happens when the graphics driver restarts.
   await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
     canvas.width = canvas.width;
   });
@@ -276,7 +267,6 @@ for (const { input, hint, ...options } of [
     const press = (page: Page, x: number, y: number) =>
       input === "tap" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
 
-    /** How often the dino leaves the ground in the next second. */
     const jumps = async (page: Page) => {
       let count = 0;
       let onGround = true;
@@ -308,7 +298,6 @@ for (const { input, hint, ...options } of [
         } as Record<string, [number, number]>;
       });
       for (const [name, place] of Object.entries(places)) {
-        // The first one starts the game with a jump, like Space.
         await press(page, ...place);
         expect(await jumps(page), name).toBe(1);
 
@@ -328,7 +317,6 @@ test("quick presses do not select the hint, and swipes and double taps do not mo
   await openDino(page, url);
   await page.getByText("Press space to jump").click({ clickCount: 3 });
   expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
-  // Pinching still zooms, for those who need it.
   await expect(page.locator("html")).toHaveCSS("touch-action", "pinch-zoom");
 });
 
@@ -349,7 +337,6 @@ for (const width of [360, 402, 960]) {
     const { texts } = await lastFrame(page);
     expect(texts).toHaveLength("HI 99999".length + "00000".length + 1);
     expect(Math.min(...texts.map(({ left }) => left))).toBeGreaterThan(0);
-    // A narrow upright screen shows less of the track.
     expect(Math.max(...texts.map(({ right }) => right))).toBeLessThan(width < 600 ? 360 : 600);
 
     // axe waits on timers.
@@ -360,7 +347,6 @@ for (const width of [360, 402, 960]) {
 }
 
 test("the game has the colours, fonts and focus ring of the site", async ({ page }) => {
-  /** Tabs to a button and reads the look it gets from the page. */
   const look = async () => {
     await page.evaluate(() => {
       const button = document.createElement("button");
@@ -371,7 +357,6 @@ test("the game has the colours, fonts and focus ring of the site", async ({ page
     await expect(page.getByRole("button", { name: "Test" })).toBeFocused();
     return page.getByRole("button", { name: "Test" }).evaluate((button) => {
       const { color, backgroundColor, fontFamily } = getComputedStyle(document.body);
-      // Not the "outline" shorthand: Chrome versions disagree on the order of its parts.
       const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(button);
       const outline = { outlineColor, outlineStyle, outlineWidth, outlineOffset };
       const names = ["--bg", "--card", "--fg", "--fg-muted", "--border", "--border-strong", "--accent", "--on-accent"];
@@ -391,13 +376,11 @@ test("the game has the colours, fonts and focus ring of the site", async ({ page
     outlineStyle: "solid",
     outlineWidth: "2px",
   });
-  // Before the game runs, because it sets two of the variables itself.
   await page.route("**/*.js", (route) => route.abort());
   await page.goto(url);
   expect(await look()).toEqual(site);
 });
 
-// The real repo is not in CI, so these build a stand-in for it.
 test.describe("build:demos", () => {
   const { css, js } = standIns.dino;
 
@@ -418,11 +401,10 @@ test.describe("build:demos", () => {
     }
   });
 
-  // Each of these is one patch, and a piece of the game it needs.
   const failures = [
     { what: "light and dark colours", needs: ":root{", expected: 2 },
     { what: "hint colour", needs: "opacity:.7" },
-    { what: "start of the app", needs: "createRoot" },
+    { what: "start of the app, to wait for the fonts", needs: "createRoot" },
     { what: "first theme", needs: "useState" },
     { what: "theme button", needs: "onToggle" },
     { what: "main colour", needs: "[83,83,83]" },
@@ -432,7 +414,7 @@ test.describe("build:demos", () => {
     { what: "sun colour", needs: "rgb(172,172,172)" },
     { what: "dino colour", needs: "this.drawDino(" },
     { what: "score font", needs: "bold 14px" },
-    { what: "place for the score digits", needs: "drawHud(){" },
+    { what: "place for score digits of equal width", needs: "drawHud(){" },
     { what: "score text", needs: "`HI ", expected: 2 },
     { what: "score width", needs: ".width+14" },
     { what: "sky drawing", needs: "this.drawSky(" },

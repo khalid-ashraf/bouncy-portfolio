@@ -8,7 +8,6 @@ import Layout from "../layouts/Layout.astro";
 <Layout>
   <Hero />
   <Stack />
-  <!-- Must directly follow the stack: the falling logos land on its heading. -->
   <Story />
 </Layout>
 
@@ -21,7 +20,6 @@ import Layout from "../layouts/Layout.astro";
 
   async function start() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Letters and windows are measured, so fonts, images and the entrance have to be done first.
     const [{ startLogoPhysics }] = await Promise.all([import("../lib/logoPhysics"), loaded, document.fonts.ready]);
     const entrance = document.querySelector("[data-hero]")?.getAnimations({ subtree: true }) ?? [];
     await Promise.allSettled(entrance.map((animation) => animation.finished));

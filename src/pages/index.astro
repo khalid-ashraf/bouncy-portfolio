@@ -11,3 +11,22 @@ import Layout from "../layouts/Layout.astro";
   <!-- Must directly follow the stack: the falling logos land on its heading. -->
   <Story />
 </Layout>
+
+<script>
+  // Adapted from https://raw.githubusercontent.com/pingdotgg/t3code/ae0d2db4206412af7a95732e507c4ca8da3ace41/apps/marketing/src/pages/%5B...locale%5D/index.astro
+  const loaded = new Promise<void>((resolve) => {
+    if (document.readyState === "complete") resolve();
+    else addEventListener("load", () => resolve(), { once: true });
+  });
+
+  async function start() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Letters and windows are measured, so fonts, images and the entrance have to be done first.
+    const [{ startLogoPhysics }] = await Promise.all([import("../lib/logoPhysics"), loaded, document.fonts.ready]);
+    const entrance = document.querySelector("[data-hero]")?.getAnimations({ subtree: true }) ?? [];
+    await Promise.allSettled(entrance.map((animation) => animation.finished));
+    startLogoPhysics();
+  }
+
+  void start();
+</script>

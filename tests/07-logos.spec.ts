@@ -56,9 +56,14 @@ for (const size of sizes) {
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}`).toEqual([]);
 
-      // Up to the top and straight down again, while the logos are still on their way back.
+      // Up to the top and down again, while the logos are still on their way back. With a pause near
+      // the top, the floor holds them where they are for a while.
       await scrollPage(page, 0);
       await page.clock.runFor(100);
+      if (fall > 2) {
+        await scrollPage(page, 150);
+        await page.clock.runFor(3000);
+      }
       await scrollToStory(page, () => page.clock.runFor(48));
       await page.clock.runFor(16_000);
       expect(await restingProblems(page), `fall ${fall}, after a short visit to the top`).toEqual([]);

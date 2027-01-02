@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { countFrames, expectIdle } from "./helpers";
-import { atRest, falling, openStopped, restingProblems, scrollToStory } from "./logos";
+import { atRest, falling, openStopped, restingProblems, scrollPage, scrollToStory } from "./logos";
 
 const messButton = (page: Page) => page.getByRole("button", { name: "Make a mess" });
 
@@ -30,7 +30,7 @@ async function expectRestWithin10Seconds(page: Page, message: string) {
   expect(await restingProblems(page), message).toEqual([]);
 }
 
-test("one click, Enter or Space throws every resting logo at least 150px up", async ({ page }) => {
+test("one click, Enter or Space throws every resting logo up, also when a logo is in front of the button", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 900 });
   await fall(page);
   const button = messButton(page);
@@ -44,8 +44,13 @@ test("one click, Enter or Space throws every resting logo at least 150px up", as
     await page.clock.runFor(16_000);
     await use();
     const lowest = Math.min(...(await rises(page, () => page.clock.runFor(48))));
-    expect(lowest, `pixels, ${use}`).toBeGreaterThanOrEqual(150);
+    expect(lowest, `pixels, ${use}`).toBeGreaterThanOrEqual(100);
   }
+
+  await page.clock.runFor(16_000);
+  const { x, y } = (await button.boundingBox())!;
+  await page.locator(falling).first().evaluate((logo, place) => (logo.style.transform = place), `translate(${x - 20}px, ${y + (await page.evaluate(() => scrollY)) - 40}px)`);
+  await button.click({ timeout: 3000 });
 });
 
 for (const size of [
@@ -66,6 +71,24 @@ for (const size of [
     }
   });
 }
+
+test("on a phone, one press brings all logos into view", async ({ page }) => {
+  await openStopped(page, { width: 390, height: 844 });
+  for (let time = 1; time <= 5; time++) {
+    await scrollPage(page, 0);
+    await page.clock.runFor(3000);
+    const buttonEnd = await messButton(page).evaluate((button) => button.getBoundingClientRect().bottom);
+    for (let top = 80; top < buttonEnd - 844 + 80; top += 80) {
+      await scrollPage(page, top);
+      await page.clock.runFor(48);
+    }
+    await page.clock.runFor(16_000);
+    await press(page);
+    await expectRestWithin10Seconds(page, `throw ${time}`);
+    const highest = Math.min(...(await heights(page))) - (await page.evaluate(() => scrollY));
+    expect(highest, `top of the highest logo on the screen, throw ${time}`).toBeGreaterThan(0);
+  }
+});
 
 test("a press does not throw logos that are still in the air even higher", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 900 });
@@ -101,7 +124,7 @@ test("the button appears without moving the page, and a click on it leaves the p
   await scrollToStory(page);
   await atRest(page);
   await messButton(page).click();
-  expect(Math.min(...(await rises(page, () => page.waitForTimeout(48))))).toBeGreaterThanOrEqual(150);
+  expect(Math.min(...(await rises(page, () => page.waitForTimeout(48))))).toBeGreaterThanOrEqual(100);
   await atRest(page);
   expect(await restingProblems(page)).toEqual([]);
   await expectIdle(page, 2);

@@ -8,6 +8,8 @@ const EDGE_INSET = 10;
 const MAX_SLIDE_STEPS = 180;
 const MAX_PULL = 120;
 const WEDGED_DEPTH = 4;
+const SUNK_DEPTH = WEDGED_DEPTH / 2;
+const PRESSED_DEPTH = 12;
 
 const PARTS = {
   hero: "[data-hero]",
@@ -220,7 +222,6 @@ export function startLogoPhysics() {
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
     landingTop = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
-    let free = landingTop;
     const previous = new Map(logos.map((logo) => [logo.el, logo]));
     logos = logoElements.map((el, index) => {
       const { left, top, size, angle } = homes[index]!;
@@ -242,18 +243,32 @@ export function startLogoPhysics() {
           collisionFilter: { category: LOGO, mask: old ? SOLID : GHOST },
         },
       );
-      const { max } = body.bounds;
-      if (old && (max.y > shelf.bottom + WEDGED_DEPTH || Query.collides(body, ledges).some(({ depth }) => depth > WEDGED_DEPTH))) {
-        Body.setPosition(body, { x: body.position.x, y: body.position.y + free - max.y });
-        free = body.bounds.min.y;
-      }
       if (old && flight === "rising") Body.setVelocity(body, old.velocity);
       Composite.add(engine.world, body);
       if (grip && old && grip.bodyB === old) grip.bodyB = body;
       return { el, body, size, home, touching: false, flight, slide: 0, slid: 0, slidFrom: 0 };
     });
+    if (previous.size > 0) separate(logos.map(({ body }) => body));
     if (grip) Composite.add(engine.world, grip);
     builtFor = layout();
+  }
+
+  function separate(bodies: Matter.Body[]) {
+    const isSunk = (body: Matter.Body) =>
+      body.bounds.max.y > shelf.bottom + SUNK_DEPTH ||
+      Query.collides(body, ledges).some(({ depth }) => depth > SUNK_DEPTH);
+    const liftOnto = (body: Matter.Body, top: number) =>
+      Body.setPosition(body, { x: body.position.x, y: body.position.y + top - body.bounds.max.y });
+
+    const lowestFirst = [...bodies].sort((a, b) => b.position.y - a.position.y);
+    const sunk = lowestFirst.filter(isSunk);
+    for (const body of sunk) liftOnto(body, landingTop);
+    const placed: Matter.Body[] = [];
+    for (const body of [...lowestFirst.filter((body) => !sunk.includes(body)), ...sunk]) {
+      const inTheWay = () => placed.find((other) => Query.collides(body, [other]).some(({ depth }) => depth > PRESSED_DEPTH));
+      for (let other = inTheWay(); other; other = inTheWay()) liftOnto(body, other.bounds.min.y);
+      placed.push(body);
+    }
   }
 
   const findPair = <T extends { body: Matter.Body }>(list: T[], pair: Matter.Pair) =>

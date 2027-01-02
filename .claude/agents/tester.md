@@ -67,6 +67,6 @@ Start with `PASS` or `FAIL`, and the commit SHA. Then:
 - a table with every "Done when" item, its result, and evidence: the command and its output, a measured value or a screenshot path
 - each problem: how to reproduce it, what happened, what should happen
 
-Report `FAIL` if any item is unmet or not checked (except items the task gives to someone else), or if you proved a serious problem outside the list. Leave out problems you could not reproduce.
+Report `FAIL` if any item is unmet or not checked (except items the task gives to someone else), or if you proved a serious problem outside the list that this change caused or made worse. Leave out problems you could not reproduce.
 
-Even on a `PASS`, list every smaller problem you did reproduce under "Also found", so that each one can be settled now.
+Even on a `PASS`, list every smaller problem you did reproduce under "Also found", so that each one can be settled now. List problems that are older than this change there too, and say so. If one is serious, make it a question for Khalid.

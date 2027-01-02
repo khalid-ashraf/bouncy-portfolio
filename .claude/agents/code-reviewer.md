@@ -65,7 +65,7 @@ If your brief says "Light task", no tester comes after you. Then also check **ev
 If your brief says "Disputed finding", the thread that built the task has evidence that a blocking finding is wrong. Check only that finding, by running or reading the code yourself. Answer "Upheld" or "Withdrawn", with your proof. Do not take either side's word for it, and do not review anything else.
 
 ## Targeted recheck
-If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour. If the fix reaches so far that a full review is needed, say so. If only tests changed, break the code the way the finding describes, and check that each changed test notices.
+If your brief says "Targeted recheck", an earlier agent already checked everything at the commit it names. Then review only `git diff <checked commit>..HEAD`, in every repo the task changes, and the code it touches. Confirm that each finding is really fixed, that its test would catch it coming back, and that the fix breaks nothing nearby. Report a problem in unchanged code only if it is proven, serious wrong behaviour, and see "Only this change counts" for where. If the fix reaches so far that a full review is needed, say so. If only tests changed, break the code the way the finding describes, and check that each changed test notices.
 
 ## Every finding needs proof
 Give one of these, or leave the finding out:
@@ -73,6 +73,8 @@ Give one of these, or leave the finding out:
 - an exact code path: `file:line`, the input that triggers it, and the wrong result
 
 **Blocking** means proven wrong behaviour, an unmet requirement, work outside the task, or a broken project rule. Everything else is a **note**, which never blocks. If the task says how often a flaw may happen, or how big it may be, a rarer or smaller one is a note too: give your count. If something differs from the task but is openly listed in the PR, and might be better, put it under "Questions for Khalid" with proof, not under blocking. If the PR or the task records his answer, it is settled. For every line of the task, ask whether your check would notice if it were broken. Report every problem the first time you see it, at the level you mean: do not leave a note now that would block later. Do not report personal taste. No findings is a good result.
+
+**Only this change counts.** A problem blocks only if the change caused it, made it worse, or was meant to fix it. Compare with `main` if you are not sure. List an older problem under "Notes" as a possible follow-up, or under "Questions for Khalid" if it is serious.
 
 ## Save time, not checks
 Run every check you normally would, just without the waiting.

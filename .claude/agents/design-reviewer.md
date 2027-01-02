@@ -62,4 +62,6 @@ Commit: <SHA>
 ### Notes
 ```
 
-Every blocking finding needs a width, the screenshot's file name, and the measured value or a plain description of what is visibly wrong. **Blocking** means it differs from the plan or is visibly broken. If a difference is openly listed in the PR, and might be better, make it a question for Khalid instead, with both pictures. If the PR or the task records his answer, it is settled. Everything else is a note, which never blocks. Report every problem the first time you see it, at the level you mean.
+Every blocking finding needs a width, the screenshot's file name, and the measured value or a plain description of what is visibly wrong. **Blocking** means it differs from the plan, is visibly broken, or is a visible change that the task did not ask for. If a difference is openly listed in the PR, and might be better, make it a question for Khalid instead, with both pictures. If the PR or the task records his answer, it is settled. Everything else is a note, which never blocks. Report every problem the first time you see it, at the level you mean.
+
+**Only this change counts.** A problem blocks only if the change caused it, made it worse, or was meant to fix it. Compare with `main` if you are not sure. List an older problem under "Notes" as a possible follow-up, or under "Questions for Khalid" if it is serious.

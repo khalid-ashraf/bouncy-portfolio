@@ -22,7 +22,8 @@ Judge each part on its own. Never let a good result in one soften the other.
 **1. Matches the task**
 - Anything required that is missing, partial or wrong. Quote the line from the task.
 - Anything added that the task did not ask for.
-- Any test that would still pass if the feature broke, and any earlier test that was weakened.
+- Any test that would still pass if the feature broke.
+- **Any weakened check:** a test that was skipped, deleted or loosened, a longer timeout, a retry, a looser limit, a lint rule switched off, or a step taken out of `pnpm verify` or CI. It blocks, unless the task or Khalid allowed it and the PR says so.
 
 **2. Code quality**
 - Bugs: edge cases, cleanup of listeners and timers, races, accessibility.

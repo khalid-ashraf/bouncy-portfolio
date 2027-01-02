@@ -83,7 +83,7 @@ function reuse() {
     console.log("\nA file changed or another run failed during the build, so everything runs.");
     return false;
   }
-  console.log(`\nREUSED: the type check and all tests passed on exactly these files at ${new Date(passedAt).toISOString()}.`);
+  console.log(`\nREUSED: the linter, the type check and all tests passed on exactly these files at ${new Date(passedAt).toISOString()}.`);
   console.log('They did not run again. "pnpm verify --fresh" runs everything.');
   return true;
 }
@@ -91,7 +91,7 @@ function reuse() {
 function runEverything() {
   const files = fingerprint();
   writeRecord({ failedAt: readRecord().failedAt });
-  for (const script of ["check", "build", "test:all"]) run(script);
+  for (const script of ["lint", "check", "build", "test:all"]) run(script);
   if (files && fingerprint() === files && !failedMeanwhile()) {
     writeRecord({ files, passedAt: Date.now() });
   }

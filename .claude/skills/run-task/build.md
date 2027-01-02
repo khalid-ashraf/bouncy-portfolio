@@ -5,7 +5,7 @@ For the thread that runs a task with `/run-task`. These rules cover the first bu
 ## Before you build
 On a first build, write a checklist in `.scratch/` with **every** line of the task's "Build" and "Done when" lists, split up where one line asks for several things. Add the edge cases that fit the task, such as:
 - **Input:** two fingers, a gesture the browser takes over, right clicks, keys held down, shortcuts, paste, and text that arrives without a key press
-- **Interruptions:** restarting, resizing, turning the phone, switching tabs, or losing focus halfway
+- **Interruptions:** restarting, resizing, turning the phone, switching tabs, or losing focus halfway. Try each at a phone size and at a desktop size
 - **Content:** the longest text, words with hyphens, and every random choice instead of only the one you happened to see
 - **Late or missing:** fonts that arrive late or never, blocked storage, reduced motion
 - **Numbers:** fractions, rounding, zero, and the exact limits
@@ -14,12 +14,14 @@ On a first build, write a checklist in `.scratch/` with **every** line of the ta
 - Do only this task, or only these findings. Report anything else you notice.
 - **Write no comments.** If something needs explaining, use a better name, a smaller function or a clearer structure. The only exceptions are in "Hunt the comments" in `.claude/agents/code-reviewer.md`. The reason for a fix goes in the commit message and a test.
 - Write the task's tests, as "Tests" in the rules describes: few, and each one worth keeping. Prove everything else with a script that you do not keep. Tag every test that depends on real time or real motion, or starts its own server, with `@timing`. `pnpm verify` runs these after the others, up to 4 at once. If it measures how fast or smooth something is, or must act within a fraction of a second, tag it with `@speed` instead: those run alone, last, and make everyone wait, so keep them few and short. Never use both tags. On a fix round, first add a test that fails because of the bug, where a test can show it.
-- Run `pnpm verify` and fix what fails. Never weaken, skip or delete a test, and never add retries, to get a pass.
+- Run `pnpm verify` and fix what fails. Never weaken a check to get a pass: do not skip, delete or loosen a test, raise a timeout, add a retry, or switch off a lint rule, in `.oxlintrc.json` or with a comment. Fix the code, or ask Khalid.
 - Test random content with fixed choices that include the hardest cases, so that a pass never depends on luck.
 - If something must look or work "as now", compare it with `main` in every state, including after the end of a run.
 - **Every test you keep must have failed once,** either before the code existed or because you broke the code on purpose. A test that passes with the bug proves nothing. If a later fix changes what a test looks at, check this again.
 - Before you open the PR, go through the checklist and try each line in the built site. Fix what is missing.
 - Then read your whole diff once and clean it up: remove guards against things that cannot happen, unused code, and tests that repeat another one. Change no behaviour.
+- **Measure before and after every part of a fix.** If a part does not improve the measurement, take it out again before you commit.
+- **Stop when it is good enough.** Once the limit in the task is met, do not chase the rest. Count it and list it.
 - If a finding is wrong, do not "fix" it. Handle it as a disputed finding.
 - If the task and the plan disagree, or you need a decision only Khalid can make, stop and ask him.
 

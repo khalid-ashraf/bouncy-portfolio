@@ -28,11 +28,14 @@ const LANDING = 0b10000;
 const SOLID = LOGO | THING | EDGE | LANDING;
 const GHOST = LOGO | EDGE;
 
+type Place = { x: number; y: number; angle: number };
+
 type Logo = {
   el: HTMLElement;
   body: Matter.Body;
+  before: Place;
   size: number;
-  home: { x: number; y: number; angle: number };
+  home: Place;
   touching: boolean;
   flight: "rising" | "returning" | "over";
   slide: -1 | 0 | 1;
@@ -43,6 +46,7 @@ type Logo = {
 type Hung = {
   el: HTMLElement;
   body: Matter.Body;
+  before: Place;
   x: number;
   y: number;
   rest: number;
@@ -56,6 +60,7 @@ type Hung = {
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
+const placeOf = ({ position, angle }: Matter.Body): Place => ({ x: position.x, y: position.y, angle });
 const readAngle = (value: string) => radians(Number.parseFloat(value) || 0);
 
 function letterBoxes(heading: HTMLElement) {
@@ -116,9 +121,10 @@ export function startLogoPhysics() {
   let width = 0;
   let frame = 0;
   let lastTime = 0;
+  let unspent = 0;
   let calm = 0;
   let awake = 0;
-  let snapshot: Array<{ x: number; y: number; angle: number }> = [];
+  let snapshot: Place[] = [];
   let grip: Matter.Constraint | null = null;
   let pointer = { x: 0, y: 0 };
   let builtFor = "";
@@ -195,6 +201,7 @@ export function startLogoPhysics() {
       return {
         el,
         body,
+        before: placeOf(body),
         x,
         y,
         rest,
@@ -245,7 +252,7 @@ export function startLogoPhysics() {
       if (old && flight === "rising") Body.setVelocity(body, old.velocity);
       Composite.add(engine.world, body);
       if (grip && old && grip.bodyB === old) grip.bodyB = body;
-      return { el, body, size, home, touching: false, flight, slide: 0, slid: 0, slidFrom: 0 };
+      return { el, body, before: placeOf(body), size, home, touching: false, flight, slide: 0, slid: 0, slidFrom: 0 };
     });
     if (previous.size > 0) separate(logos.map(({ body }) => body));
     if (grip) Composite.add(engine.world, grip);
@@ -405,6 +412,7 @@ export function startLogoPhysics() {
   }
 
   function step(floating: boolean) {
+    for (const item of [...logos, ...hung]) item.before = placeOf(item.body);
     for (const logo of logos) {
       const held = grip?.bodyB === logo.body;
       if (held || floating) logo.slide = logo.slid = 0;
@@ -444,13 +452,22 @@ export function startLogoPhysics() {
     });
   }
 
+  function drawnPlace({ body, before }: Logo | Hung) {
+    const share = unspent / STEP;
+    const between = (from: number, to: number) => from + (to - from) * share;
+    const { x, y, angle } = placeOf(body);
+    return { x: between(before.x, x), y: between(before.y, y), angle: between(before.angle, angle) };
+  }
+
   function render() {
-    for (const { el, body, size } of logos) {
-      el.style.transform = `translate3d(${body.position.x - size / 2}px, ${body.position.y - size / 2}px, 0) rotate(${body.angle}rad)`;
+    for (const logo of logos) {
+      const { x, y, angle } = drawnPlace(logo);
+      logo.el.style.transform = `translate3d(${x - logo.size / 2}px, ${y - logo.size / 2}px, 0) rotate(${angle}rad)`;
     }
-    for (const { el, body, x, y } of hung) {
-      el.style.translate = `${body.position.x - x}px ${body.position.y - y}px`;
-      el.style.rotate = `${body.angle}rad`;
+    for (const item of hung) {
+      const { x, y, angle } = drawnPlace(item);
+      item.el.style.translate = `${x - item.x}px ${y - item.y}px`;
+      item.el.style.rotate = `${angle}rad`;
     }
   }
 
@@ -466,7 +483,7 @@ export function startLogoPhysics() {
     wasFloating = floating;
     const elapsed = Math.min(time - lastTime, 34);
     lastTime = time;
-    for (let done = 0; done < elapsed; done += STEP) step(floating);
+    for (unspent += elapsed; unspent >= STEP; unspent -= STEP) step(floating);
     render();
 
     const swinging = hung.some(({ lean, speed }) => lean || speed);
@@ -486,7 +503,7 @@ export function startLogoPhysics() {
         Math.abs(body.angle - last.angle) > 0.02
       );
     });
-    if (moved) snapshot = logos.map(({ body }) => ({ ...body.position, angle: body.angle }));
+    if (moved) snapshot = logos.map(({ body }) => placeOf(body));
     return moved;
   }
 
@@ -494,6 +511,7 @@ export function startLogoPhysics() {
     calm = awake = 0;
     if (frame) return;
     lastTime = performance.now();
+    unspent = 0;
     frame = requestAnimationFrame(tick);
   }
 

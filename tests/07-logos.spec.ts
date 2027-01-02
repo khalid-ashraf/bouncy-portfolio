@@ -88,6 +88,47 @@ test("on a phone, no logo gets stuck at the edge of the page after a short visit
   }
 });
 
+test("the logos move at the same speed on every screen, and smoothly", async ({ page }) => {
+  await openStopped(page, { width: 1440, height: 900 });
+  await page.clock.runFor(16_000);
+  const screens = await page.evaluate((falling) => {
+    const button = [...document.querySelectorAll("button")].find((el) => el.textContent!.includes("Make a mess"))!;
+    const logo = document.querySelector(falling)!;
+    const height = () => new DOMMatrix(getComputedStyle(logo).transform).f;
+    let now = performance.now();
+    let waiting: FrameRequestCallback[] = [];
+    performance.now = () => now;
+    window.requestAnimationFrame = (callback) => waiting.push(callback);
+    Math.random = () => 0.5;
+    const passFrame = (ms: number) => {
+      now += ms;
+      const due = waiting;
+      waiting = [];
+      for (const callback of due) callback(now);
+    };
+    return [60, 120, 144, 170, 240].map((rate) => {
+      for (let frame = 0; frame < 1000; frame++) passFrame(1000 / 60);
+      button.click();
+      const path = [height()];
+      for (let frame = 0; frame < rate; frame++) {
+        passFrame(1000 / rate);
+        path.push(height());
+      }
+      const peak = path.indexOf(Math.min(...path));
+      const moves = path.slice(1, peak / 2).map((place, index) => path[index] - place);
+      const started = moves.slice(moves.findIndex((move) => move > 1));
+      const steadiness = Math.min(...started.slice(1).map((move, index) => move / started[index]));
+      return { rate, risen: path[0] - path[peak], seconds: peak / rate, steadiness };
+    });
+  }, falling);
+  const oneStepPerFrame = screens.find(({ rate }) => rate === 120)!;
+  for (const { rate, risen, seconds, steadiness } of screens) {
+    expect(risen, `pixels risen at ${rate}Hz`).toBeGreaterThan(20);
+    expect(seconds, `seconds to the highest place at ${rate}Hz`).toBeCloseTo(oneStepPerFrame.seconds, 2);
+    expect(steadiness, `smallest move, as a share of the one before, at ${rate}Hz`).toBeGreaterThan(0.5);
+  }
+});
+
 test("with reduced motion, the logos stay in the hero", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/", { waitUntil: "networkidle" });

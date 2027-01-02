@@ -21,13 +21,14 @@ import Logo from "./Logo.astro";
       ))
     }
   </ul>
+  <button class="button" type="button" data-mess data-solid>{stack.button}</button>
 </section>
 
 <style>
   .stack {
     --below: 72px;
     padding-top: 24px;
-    padding-bottom: calc(40px + 48px + var(--below));
+    padding-bottom: var(--below);
   }
 
   h2 {
@@ -93,6 +94,19 @@ import Logo from "./Logo.astro";
   li:nth-child(5) { --s: 92px; --r: -4deg; margin-top: 0; }
   li:nth-child(6) { --s: 120px; --r: 10deg; margin-top: 44px; }
 
+  [data-mess] {
+    position: relative;
+    z-index: 46;
+    margin: 40px 0 0 20px;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-mess="ready"] {
+      visibility: visible;
+    }
+  }
+
   @media (900px < width <= 1080px) {
     code {
       font-size: 11px;
@@ -119,6 +133,10 @@ import Logo from "./Logo.astro";
       grid-template-columns: repeat(3, auto);
       gap: 20px 12px;
       margin: 36px 0 0;
+    }
+
+    [data-mess] {
+      margin-left: 0;
     }
   }
 

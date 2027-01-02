@@ -23,7 +23,11 @@ import Layout from "../layouts/Layout.astro";
     const [{ startLogoPhysics }] = await Promise.all([import("../lib/logoPhysics"), loaded, document.fonts.ready]);
     const entrance = document.querySelector("[data-hero]")?.getAnimations({ subtree: true }) ?? [];
     await Promise.allSettled(entrance.map((animation) => animation.finished));
-    startLogoPhysics();
+    const logos = startLogoPhysics();
+    const button = document.querySelector<HTMLButtonElement>("[data-mess]");
+    if (!logos || !button) return;
+    button.addEventListener("click", logos.toss);
+    button.dataset.mess = "ready";
   }
 
   void start();

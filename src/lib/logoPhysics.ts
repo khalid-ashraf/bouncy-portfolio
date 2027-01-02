@@ -8,6 +8,7 @@ const EDGE_INSET = 10;
 const MAX_SLIDE_STEPS = 180;
 const MAX_PULL = 120;
 const WEDGED_DEPTH = 4;
+const PRESSED_DEPTH = 12;
 
 const PARTS = {
   hero: "[data-hero]",
@@ -33,6 +34,7 @@ type Logo = {
   size: number;
   home: { x: number; y: number; angle: number };
   touching: boolean;
+  flight: "rising" | "returning" | "over";
   slide: -1 | 0 | 1;
   slid: number;
   slidFrom: number;
@@ -109,6 +111,7 @@ export function startLogoPhysics() {
   let floorTop = 0;
   let shelf = { left: 0, right: 0, bottom: 0 };
   let heroBottom = 0;
+  let landingTop = 0;
   let carryEnd = 0;
   let width = 0;
   let frame = 0;
@@ -217,12 +220,12 @@ export function startLogoPhysics() {
     });
     Composite.add(engine.world, [...things, ...ledges, floor, wall(EDGE_INSET - 200), wall(width - EDGE_INSET + 200)]);
 
-    let free = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
-    const previous = new Map(logos.map((logo) => [logo.el, logo.body]));
+    landingTop = Math.min(...landingLetters.map((box) => box.top)) + scrollY;
+    const previous = new Map(logos.map((logo) => [logo.el, logo]));
     logos = logoElements.map((el, index) => {
       const { left, top, size, angle } = homes[index]!;
       const home = { x: left + size / 2, y: top + size / 2, angle };
-      const old = previous.get(el);
+      const { body: old, flight = "over" } = previous.get(el) ?? {};
       const body = Bodies.rectangle(
         Math.min(old?.position.x ?? home.x, width - size / 2),
         old?.position.y ?? home.y,
@@ -239,17 +242,32 @@ export function startLogoPhysics() {
           collisionFilter: { category: LOGO, mask: old ? SOLID : GHOST },
         },
       );
-      const { max } = body.bounds;
-      if (old && (max.y > shelf.bottom + WEDGED_DEPTH || Query.collides(body, ledges).some(({ depth }) => depth > WEDGED_DEPTH))) {
-        Body.setPosition(body, { x: body.position.x, y: body.position.y + free - max.y });
-        free = body.bounds.min.y;
-      }
+      if (old && flight === "rising") Body.setVelocity(body, old.velocity);
       Composite.add(engine.world, body);
       if (grip && old && grip.bodyB === old) grip.bodyB = body;
-      return { el, body, size, home, touching: false, slide: 0, slid: 0, slidFrom: 0 };
+      return { el, body, size, home, touching: false, flight, slide: 0, slid: 0, slidFrom: 0 };
     });
+    if (previous.size > 0) separate(logos.map(({ body }) => body));
     if (grip) Composite.add(engine.world, grip);
     builtFor = layout();
+  }
+
+  function separate(bodies: Matter.Body[]) {
+    const isSunk = (body: Matter.Body) =>
+      body.bounds.max.y > shelf.bottom + WEDGED_DEPTH ||
+      Query.collides(body, ledges).some(({ depth }) => depth > WEDGED_DEPTH);
+    const liftOnto = (body: Matter.Body, top: number) =>
+      Body.setPosition(body, { x: body.position.x, y: body.position.y + top - body.bounds.max.y });
+
+    const lowestFirst = [...bodies].sort((a, b) => b.position.y - a.position.y);
+    const sunk = lowestFirst.filter(isSunk);
+    for (const body of sunk) liftOnto(body, landingTop);
+    const placed: Matter.Body[] = [];
+    for (const body of [...lowestFirst.filter((body) => !sunk.includes(body)), ...sunk]) {
+      const inTheWay = () => placed.find((other) => Query.collides(body, [other]).some(({ depth }) => depth > PRESSED_DEPTH));
+      for (let other = inTheWay(); other; other = inTheWay()) liftOnto(body, other.bounds.min.y);
+      placed.push(body);
+    }
   }
 
   const findPair = <T extends { body: Matter.Body }>(list: T[], pair: Matter.Pair) =>
@@ -277,7 +295,9 @@ export function startLogoPhysics() {
     }
   });
 
-  function hover({ body, home }: Logo) {
+  function hover(logo: Logo) {
+    const { body, home } = logo;
+    logo.flight = "over";
     body.collisionFilter.mask = 0;
     body.force.y -= body.mass * engine.gravity.y * engine.gravity.scale;
     const turn = home.angle - body.angle;
@@ -298,16 +318,16 @@ export function startLogoPhysics() {
     }
   }
 
-  function meet({ body }: Logo, leftBehind = false) {
+  function meet({ body }: Logo, throughThings = false) {
     const mask = body.collisionFilter.mask ?? 0;
     const inThings = Query.collides(body, things);
     const inLedges = Query.collides(body, ledges);
     const slow = grip?.bodyB !== body && body.speed < 0.6;
     const meets = (kind: number, inside: Matter.Collision[]) => {
       const stuck = slow && inside.some(({ depth }) => depth > WEDGED_DEPTH);
-      return !leftBehind && !stuck && (mask & kind || inside.length === 0) ? kind : 0;
+      return !stuck && (mask & kind || inside.length === 0) ? kind : 0;
     };
-    body.collisionFilter.mask = GHOST | meets(THING, inThings) | meets(LANDING, inLedges);
+    body.collisionFilter.mask = GHOST | (throughThings ? 0 : meets(THING, inThings)) | meets(LANDING, inLedges);
     return [
       ...(body.collisionFilter.mask & THING ? [] : inThings),
       ...(body.collisionFilter.mask & LANDING ? [] : inLedges),
@@ -329,12 +349,19 @@ export function startLogoPhysics() {
 
   function fall(logo: Logo) {
     const { body, size } = logo;
+    if (logo.flight === "rising") {
+      body.collisionFilter.mask = GHOST;
+      if (body.velocity.y < 0) return;
+      logo.flight = "returning";
+    }
     const { x, y } = body.position;
+    if (y >= Math.min(scrollY + size, landingTop - size)) logo.flight = "over";
     const leftBehind = y < scrollY - size && y < heroBottom;
-    const inside = meet(logo, leftBehind);
+    const outOfView = leftBehind || logo.flight === "returning";
+    const inside = meet(logo, outOfView);
 
     if (logo.slide) logo.slid++;
-    if (body.collisionFilter.mask === SOLID || leftBehind) logo.slide = logo.slid = 0;
+    if (body.collisionFilter.mask === SOLID || outOfView) logo.slide = logo.slid = 0;
     else if (inside.length > 0 && body.speed < 1.5) {
       logo.slide ||= wayOut(logo, -1) < wayOut(logo, 1) ? -1 : 1;
       const reach = EDGE_INSET + size * 0.65;
@@ -470,9 +497,24 @@ export function startLogoPhysics() {
     frame = requestAnimationFrame(tick);
   }
 
-  function grab(event: PointerEvent, { el, body }: Logo) {
+  function toss() {
+    for (const logo of logos) {
+      const { body, touching, flight } = logo;
+      const canJump = touching || !frame || isAtTop();
+      if (grip?.bodyB === body || flight === "rising" || !canJump) continue;
+      logo.flight = "rising";
+      logo.slide = logo.slid = 0;
+      Body.setVelocity(body, { x: (Math.random() - 0.5) * 16, y: -24 });
+      Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.35);
+    }
+    wake();
+  }
+
+  function grab(event: PointerEvent, logo: Logo) {
+    const { el, body } = logo;
     if (event.pointerType === "touch" || event.button !== 0 || grip) return;
     event.preventDefault();
+    logo.flight = "over";
     el.setPointerCapture(event.pointerId);
     pointer = { x: event.clientX, y: event.clientY };
     const point = { x: event.pageX, y: event.pageY };
@@ -520,4 +562,5 @@ export function startLogoPhysics() {
   }).observe(document.body);
   render();
   wake();
+  return { toss };
 }

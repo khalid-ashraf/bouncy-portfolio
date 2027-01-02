@@ -3,7 +3,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { drawnFonts, expectLimeRing, outsideRequests } from "./helpers";
 
 const WIDTHS = [360, 560, 768, 1080, 1440, 2560];
-const LIME = "rgb(198, 241, 53)";
 const CONTROLS = "a[href], button, summary, input, select, textarea, iframe, [tabindex]:not([tabindex='-1'])";
 
 async function open(page: Page, width: number) {
@@ -102,6 +101,43 @@ for (const width of WIDTHS) {
     expect(scrollWidth).toBe(clientWidth);
     expect(checked).toBeGreaterThan(0);
     expect(cut).toEqual([]);
+  });
+
+  test(`no text is covered or cut off at ${width}px`, async ({ page }) => {
+    await open(page, width);
+    await page.addStyleTag({ content: "* { pointer-events: auto !important; scroll-behavior: auto !important }" });
+    const { points, hidden } = await page.evaluate(() => {
+      const hidden = new Set<string>();
+      let points = 0;
+      const isPainted = (el: Element) => {
+        const { backgroundColor, backgroundImage } = getComputedStyle(el);
+        return el.matches("img, svg, canvas, video, iframe") || backgroundColor !== "rgba(0, 0, 0, 0)" || backgroundImage !== "none";
+      };
+      const range = document.createRange();
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        const el = text.parentElement!;
+        const name = text.textContent!.trim();
+        if (!name || el.closest(".skip-link") || !el.checkVisibility({ visibilityProperty: true })) continue;
+        el.scrollIntoView({ block: "center" });
+        range.selectNodeContents(text);
+        for (const { left, top, right, bottom } of range.getClientRects()) {
+          for (let x = left + 1; x < right; x += 4) {
+            for (const y of [top + (bottom - top) / 4, (top + bottom) / 2, bottom - (bottom - top) / 4]) {
+              points++;
+              const hits = document.elementsFromPoint(x, y);
+              const cover = hits.slice(0, hits.indexOf(el)).find(isPainted);
+              if (!hits.includes(el)) hidden.add(`"${name}" is cut off`);
+              else if (cover) hidden.add(`"${name}" is under ${cover.outerHTML.slice(0, 80)}`);
+            }
+          }
+        }
+      }
+      return { points, hidden: [...hidden] };
+    });
+    expect(points).toBeGreaterThan(500);
+    expect(hidden).toEqual([]);
   });
 
   test(`buttons and standalone links are at least 44px high at ${width}px`, async ({ page }) => {

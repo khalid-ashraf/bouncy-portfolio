@@ -29,7 +29,7 @@ If no task number was given, ask for it and stop. Never start another task or an
   A Git hook repeats this check before every push. Never go around it with `--no-verify`.
   If it fails, or cannot run, do not publish. Fix it first. If a private term is already in a commit, stop and ask Khalid.
 - **Two fix rounds is the limit**, usually one after the reviews and one after the test. If a blocking finding is left after the second, stop and tell Khalid what keeps failing, and whether the task itself is unclear. Rounds for changes he asks for do not count.
-- **No extras.** Optional improvements and notes do not go into this PR. List them in the report as a possible follow-up task, unless Khalid asks for them here.
+- **No extras.** Optional improvements and notes do not go into this PR. List them in the report and under "Open follow-ups" in `portfolio-tasks.md`, with the task number, unless Khalid asks for them here.
 - Checkers must not change anything. After each one, or after both reviewers, confirm that `git status` is clean and `HEAD` has not moved.
 
 ## 1. Start
@@ -45,7 +45,8 @@ Before you build anything, read the task and its plan sections. Look for:
 - behaviour that is left open, such as what a click on another control does in the middle of a run
 - words like "exactly as now" that a needed change would break
 - open questions about this task from earlier PRs
-- anything random or measured, for which the task does not say what is good enough: how often a flaw may happen, and how big it may be. Suggest a number
+- anything random or measured, for which the task does not say what is good enough: how often a flaw may happen, how big it may be, and what to do about a rare one that is bigger. Suggest numbers
+- for anything new on the page: what a visitor sees on a phone, and what happens if it covers something else or gets covered
 
 Settle what the plan, the rules or a sensible default already answers. Ask Khalid about the rest in one message. Write everything you settled into the task, under "Settled before the build", so that every checker goes by the same answers as you. If nothing is open for him, go on without asking.
 
@@ -103,8 +104,10 @@ Do this whether you or Khalid merged it. If he merged on GitHub, start when he s
 1. Confirm with `gh pr view` that the PR is merged and its issue is closed.
 2. `git switch main`, `git pull --ff-only`, delete the local task branch, and empty `.scratch/`. The merge was a squash, so `git branch -d` refuses: use `-D`, but only if the branch's last commit is the head commit of the merged PR.
 3. **Task 01 only:** protect `main` with `gh api`. Require a pull request with 0 approvals, because GitHub does not let Khalid approve PRs from his own account. Require the `verify` check on an up-to-date branch, apply the rules to admins, and block force pushes and deletion. Read the settings back to confirm them.
-4. **Task 09 only:** tell Khalid that the PAUSE comes next, and that he goes through it with the orchestrator.
-5. Tell him that the task is finished, and give the command for the next one, to type in the orchestrator's thread.
+4. Update the two lists at the end of `portfolio-tasks.md`: add what this task left to "Open follow-ups", take out what it solved, and add one line to "Mistakes seen" for each kind of blocking finding.
+5. **If a kind of mistake is now there for a second task,** suggest an automatic check for it: a type, a lint rule or a test. It must first fail on the real mistake. Khalid decides.
+6. **Before a PAUSE,** show Khalid the open follow-ups, and say which ones could change what he is about to judge. He goes through the PAUSE with the orchestrator.
+7. Tell him that the task is finished, and give the command for the next one, to type in the orchestrator's thread.
 
 ## 8. Report
 Keep it short:

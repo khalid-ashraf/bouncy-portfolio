@@ -48,6 +48,26 @@ test("a longer page moves no logo, and all rest again after the width changes", 
   }
 });
 
+test("on a phone, a page that becomes 1px narrower throws no resting logo up", async ({ page }) => {
+  const heights = () =>
+    page.locator(falling).evaluateAll((logos) => logos.map((logo) => new DOMMatrix(getComputedStyle(logo).transform).f));
+  await openStopped(page, { width: 390, height: 844 });
+  for (let time = 1; time <= 8; time++) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settled(page);
+    await scrollPage(page, 0);
+    await page.clock.runFor(3000);
+    await fall(page);
+    await page.clock.runFor(9000);
+    const before = await heights();
+    await page.setViewportSize({ width: 389, height: 844 });
+    await settled(page);
+    await page.clock.runFor(200);
+    const jumps = (await heights()).map((height, index) => before[index] - height);
+    expect(Math.max(...jumps), `pixels up, fall ${time}`).toBeLessThan(10);
+  }
+});
+
 test("a logo that is pulled hard, out of the window and through the others, stays on the page and comes to rest", async ({ page }) => {
   await openStopped(page, { width: 1440, height: 1100 });
   await page.clock.runFor(3000);

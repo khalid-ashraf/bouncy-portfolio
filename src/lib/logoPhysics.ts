@@ -8,7 +8,6 @@ const EDGE_INSET = 10;
 const MAX_SLIDE_STEPS = 180;
 const MAX_PULL = 120;
 const WEDGED_DEPTH = 4;
-const SUNK_DEPTH = WEDGED_DEPTH / 2;
 const PRESSED_DEPTH = 12;
 
 const PARTS = {
@@ -255,8 +254,8 @@ export function startLogoPhysics() {
 
   function separate(bodies: Matter.Body[]) {
     const isSunk = (body: Matter.Body) =>
-      body.bounds.max.y > shelf.bottom + SUNK_DEPTH ||
-      Query.collides(body, ledges).some(({ depth }) => depth > SUNK_DEPTH);
+      body.bounds.max.y > shelf.bottom + WEDGED_DEPTH ||
+      Query.collides(body, ledges).some(({ depth }) => depth > WEDGED_DEPTH);
     const liftOnto = (body: Matter.Body, top: number) =>
       Body.setPosition(body, { x: body.position.x, y: body.position.y + top - body.bounds.max.y });
 
